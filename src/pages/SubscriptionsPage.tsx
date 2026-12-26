@@ -28,7 +28,7 @@ const SubscriptionsPage = () => {
 
   useEffect(() => {
     if (!user) {
-      navigate("/login");
+      navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return;
     }
 
@@ -93,7 +93,7 @@ const SubscriptionsPage = () => {
       <div className="container-app py-8">
         <div className="max-w-4xl mx-auto">
           <div className="bg-card rounded-2xl border border-border/60 p-6 mb-6">
-            <h1 className="font-heading font-bold text-2xl text-foreground mb-2">Subscription & Credits</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-2">Subscription & Credits</h1>
             <p className="text-sm text-muted-foreground mb-5">Track your credit purchases and listing boosts in one place.</p>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -164,7 +164,7 @@ const SubscriptionsPage = () => {
                       <div className="text-right">
                         <p className="text-sm font-semibold text-foreground">KSh {entry.amount.toLocaleString()}</p>
                         <span
-                          className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium ${
+                          className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${
                             isCompleted ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
                           }`}
                         >

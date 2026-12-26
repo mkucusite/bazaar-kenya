@@ -12,7 +12,7 @@ const GrowBanner = () => {
   const { ready, install } = usePwaInstall();
   return (
     <section className="container-app pb-10 md:pb-16">
-      <div className="grid gap-9 rounded-3xl bg-gold-light p-6 text-foreground sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-14">
+      <div className="grid gap-9 rounded-2xl bg-gold-light p-6 text-foreground sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-14">
         <div>
           <h2 className="text-balance font-heading text-3xl font-bold leading-[1.08] tracking-tight md:text-[40px]">Got something to sell?</h2>
           <div className="mt-6 flex flex-wrap gap-3">

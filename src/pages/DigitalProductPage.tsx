@@ -99,7 +99,7 @@ const DigitalProductPage = () => {
       <div className="min-h-screen bg-background">
         <Navbar />
         <div className="container-app py-20 text-center">
-          <h1 className="font-heading text-xl text-foreground mb-2">Product not found</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-2">Product not found</h1>
           <Link to="/digital-store" className="text-primary text-sm">Back to Digital Store</Link>
         </div>
         <Footer />
@@ -143,7 +143,7 @@ const DigitalProductPage = () => {
     if (!hasAccess) {
       if (!user) {
         toast({ title: "Sign in required", description: "Please sign in to access this product." });
-        navigate("/login");
+        navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
       toast({
@@ -258,28 +258,28 @@ const DigitalProductPage = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               {product.category && (
-                <span className="text-[10px] uppercase tracking-wide px-2 py-1 rounded-full bg-primary/10 text-primary">
+                <span className="text-xs  px-2 py-1 rounded-full bg-primary/10 text-primary">
                   {product.category}
                 </span>
               )}
               {product.is_verified_seller && (
-                <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-600">
+                <span className="inline-flex items-center gap-1 text-xs  px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-600">
                   <ShieldCheck className="w-3 h-3" /> Verified Seller
                 </span>
               )}
             </div>
-            <h1 className="font-heading text-2xl md:text-3xl text-foreground">{product.title}</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">{product.title}</h1>
 
             <div className="mt-3 flex items-center gap-3">
               <span className="text-2xl font-bold text-primary">
                 {Number(product.price) > 0 ? `KSh ${Number(product.price).toLocaleString()}` : "Free"}
               </span>
               {product.access_mode === "restricted" ? (
-                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
                   <Lock className="w-3 h-3" /> Restricted access
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-primary/10 text-primary">
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-primary/10 text-primary">
                   <ShieldCheck className="w-3 h-3" /> Open to all
                 </span>
               )}
@@ -291,7 +291,7 @@ const DigitalProductPage = () => {
 
             {(product.seller_name || product.seller_contact) && (
               <div className="mt-4 p-3 border border-border/60 rounded-xl bg-card/50">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Sold by</p>
+                <p className="text-xs  text-muted-foreground mb-1">Sold by</p>
                 <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
                   {product.seller_name || "KenyaAdvert Store"}
                   {product.is_verified_seller && <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />}
@@ -311,7 +311,7 @@ const DigitalProductPage = () => {
                 {hasAccess ? ctaLabel : "Request access"}
               </Button>
               {isPaidProduct && (
-                <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1.5">
+                <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1.5">
                   {paid ? (
                     <><ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Paid — your download is unlocked on this account.</>
                   ) : (
@@ -320,7 +320,7 @@ const DigitalProductPage = () => {
                 </p>
               )}
               {!hasAccess && product.access_mode === "restricted" && (
-                <p className="text-[11px] text-muted-foreground mt-2">
+                <p className="text-xs text-muted-foreground mt-2">
                   Only approved emails can download. Sign in with your registered email.
                 </p>
               )}

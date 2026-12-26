@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { initiatePayment, waitForPayment } from "@/lib/payments";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
@@ -290,64 +291,25 @@ const EventDetailsPage = () => {
     setSubmitting(true);
     try {
       if (event.is_paid && event.ticket_price > 0) {
-        // Initiate M-Pesa payment
-        const { data: payRes, error: payErr } = await supabase.functions.invoke("initiate-payment", {
-          body: {
-            phone: form.phone,
-            amount: event.ticket_price,
-            package_type: `event_ticket:${event.id}`,
-            user_id: user?.id || null,
-          },
+        const sent = await initiatePayment({
+          phone: form.phone.trim(),
+          amount: event.ticket_price,
+          package_type: "event_ticket",
+          event_id: event.id,
+          user_id: user?.id,
+          guest: { name: form.name.trim(), email: form.email.trim() || undefined },
         });
-        if (payErr || !payRes?.success) throw new Error(payRes?.error || payErr?.message || "Payment failed");
-
-        toast.success("STK push sent — check your phone");
-        const paymentId = payRes.payment_id;
-
-        // Create pending RSVP
-        const { data: rsvp, error: rsvpErr } = await supabase
-          .from("event_rsvps" as any)
-          .insert({
-            event_id: event.id,
-            user_id: user?.id || null,
-            name: form.name.trim(),
-            phone: form.phone.trim(),
-            email: form.email.trim() || null,
-            ticket_type: "paid",
-            payment_id: paymentId,
-            status: "pending_payment",
-          } as any)
-          .select("id")
-          .single();
-        if (rsvpErr) throw rsvpErr;
-
-        // Poll for payment completion
+        toast.success("Check your phone and enter your M-Pesa PIN");
         setPaymentPolling(true);
-        const pollStart = Date.now();
-        const poll = async (): Promise<boolean> => {
-          while (Date.now() - pollStart < 90000) {
-            await new Promise(r => setTimeout(r, 4000));
-            const { data: p } = await supabase
-              .from("payments")
-              .select("payment_status")
-              .eq("id", paymentId)
-              .maybeSingle();
-            if (p?.payment_status === "completed") return true;
-            if (p?.payment_status === "failed") return false;
-          }
-          return false;
-        };
-        const ok = await poll();
+        const status = await waitForPayment(sent.transaction_id);
         setPaymentPolling(false);
-        if (ok) {
-          await supabase.from("event_rsvps" as any).update({ status: "confirmed" } as any).eq("id", (rsvp as any).id);
-          await supabase.rpc("increment_event_attendees", { target_event_id: event.id } as any);
+        if (status === "completed") {
           setRsvped(true);
           setEvent({ ...event, attendee_count: event.attendee_count + 1 });
           setOpen(false);
-          toast.success("Ticket confirmed! 🎉");
+          toast.success("Ticket confirmed!");
         } else {
-          toast.error("Payment not confirmed. You can retry from the event page.");
+          toast.error(status === "failed" ? "The payment did not go through. You were not charged." : "M-Pesa has not confirmed yet. Your ticket confirms itself once it does.");
         }
       } else {
         // Free RSVP
@@ -361,11 +323,10 @@ const EventDetailsPage = () => {
           status: "confirmed",
         } as any);
         if (error) throw error;
-        await supabase.rpc("increment_event_attendees", { target_event_id: event.id } as any);
         setRsvped(true);
         setEvent({ ...event, attendee_count: event.attendee_count + 1 });
         setOpen(false);
-        toast.success("You're going! 🎉");
+        toast.success("You're going!");
       }
     } catch (err) {
       const m = err instanceof Error ? err.message : "RSVP failed";
@@ -389,7 +350,7 @@ const EventDetailsPage = () => {
       <div className="min-h-screen bg-background">
         <Navbar />
         <main className="container-app py-20 text-center">
-          <h1 className="text-2xl font-bold">Event not found</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">Event not found</h1>
           <Button asChild className="mt-4"><Link to="/events">Browse events</Link></Button>
         </main>
         <Footer />
@@ -468,7 +429,7 @@ const EventDetailsPage = () => {
       <main className="container-app max-w-6xl py-6 md:py-10">
         {/* Big cover - clickable to open lightbox. Uses dark backdrop + object-contain
             so the FULL poster is visible (no top/bottom cropping). */}
-        <div className="mb-6 overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-muted/40 to-muted/10 shadow-lg">
+        <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-muted/40 to-muted/10 shadow-lg">
           {eventImages.length > 0 ? (
             <div className="relative bg-black/5 dark:bg-black/40">
               <button
@@ -534,7 +495,7 @@ const EventDetailsPage = () => {
                   </Button>
                 </div>
               </div>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight md:text-5xl">{event.title}</h1>
+              <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mt-1">{event.title}</h1>
               {event.host_name && (
                 <p className="mt-2 text-sm text-muted-foreground">
                   Hosted by <span className="font-semibold text-foreground">{event.host_name}</span>
@@ -559,27 +520,27 @@ const EventDetailsPage = () => {
                 </div>
               ) : <div className="grid grid-cols-4 gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-center">
                 <div>
-                  <div className="text-2xl font-extrabold text-primary">{countdownDays}</div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground">Days</div>
+                  <div className="text-2xl font-bold text-primary">{countdownDays}</div>
+                  <div className="text-xs font-semibold uppercase text-muted-foreground">Days</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-extrabold text-primary">{countdownHours}</div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground">Hours</div>
+                  <div className="text-2xl font-bold text-primary">{countdownHours}</div>
+                  <div className="text-xs font-semibold uppercase text-muted-foreground">Hours</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-extrabold text-primary">{countdownMinutes}</div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground">Mins</div>
+                  <div className="text-2xl font-bold text-primary">{countdownMinutes}</div>
+                  <div className="text-xs font-semibold uppercase text-muted-foreground">Mins</div>
                 </div>
                 <div>
-                  <div className="text-2xl font-extrabold text-primary tabular-nums">{countdownSeconds}</div>
-                  <div className="text-[10px] font-semibold uppercase text-muted-foreground">Secs</div>
+                  <div className="text-2xl font-bold text-primary tabular-nums">{countdownSeconds}</div>
+                  <div className="text-xs font-semibold uppercase text-muted-foreground">Secs</div>
                 </div>
               </div>}
 
               <div className="grid gap-3">
                 <div className="flex gap-3">
                   <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-border bg-muted/40">
-                    <span className="text-[9px] font-bold uppercase text-primary">{format(startDate, "MMM")}</span>
+                    <span className="text-xs font-bold uppercase text-primary">{format(startDate, "MMM")}</span>
                     <span className="text-lg font-bold leading-none">{format(startDate, "d")}</span>
                   </div>
                   <div className="text-sm">
@@ -620,21 +581,21 @@ const EventDetailsPage = () => {
                     <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-4">
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          <p className="text-xs font-bold  text-muted-foreground">
                             {isFree ? "Entry" : "Ticket"}
                           </p>
                           {isFree ? (
-                            <p className="mt-0.5 text-2xl font-black leading-tight text-foreground">
+                            <p className="mt-0.5 text-2xl font-bold leading-tight text-foreground">
                               Free <span className="text-sm font-semibold text-muted-foreground">· RSVP required</span>
                             </p>
                           ) : (
-                            <p className="mt-0.5 text-2xl font-black leading-tight text-foreground">
+                            <p className="mt-0.5 text-2xl font-bold leading-tight text-foreground">
                               KSh {Number(event.ticket_price).toLocaleString()}
                               <span className="ml-1 text-xs font-semibold text-muted-foreground">/ ticket</span>
                             </p>
                           )}
                           {event.capacity && (
-                            <p className="mt-1 text-[11px] text-muted-foreground">Capacity: {event.capacity}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">Capacity: {event.capacity}</p>
                           )}
                         </div>
                         <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${isFree ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400"}`}>
@@ -725,7 +686,7 @@ const EventDetailsPage = () => {
 
                 {/* Quick share row */}
                 <div className="mt-3 flex items-center justify-center gap-2 border-t border-border pt-3">
-                  <span className="text-[11px] font-medium text-muted-foreground">Share:</span>
+                  <span className="text-xs font-medium text-muted-foreground">Share:</span>
                   <a href={`https://wa.me/?text=${encodeURIComponent((event.title + " ") + window.location.origin + "/share/event/" + event.slug)}`} target="_blank" rel="noopener noreferrer" className="rounded-full p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950" aria-label="Share on WhatsApp">
                     <WhatsappIcon className="h-4 w-4" />
                   </a>
@@ -792,7 +753,7 @@ const EventDetailsPage = () => {
                           <a href={`tel:${a.phone}`} className="text-primary hover:underline">{a.phone}</a>
                         </td>
                         <td className="hidden px-4 py-3 sm:table-cell">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${a.ticket_type === "paid" ? "bg-primary/15 text-primary" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${a.ticket_type === "paid" ? "bg-primary/15 text-primary" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"}`}>
                             {a.ticket_type}
                           </span>
                         </td>
@@ -923,12 +884,12 @@ const EventDetailsPage = () => {
                       </div>
                     )}
                     {isPast && (
-                      <span className="absolute left-1.5 top-1.5 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">Past</span>
+                      <span className="absolute left-1.5 top-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-bold uppercase text-muted-foreground">Past</span>
                     )}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 sm:p-3">
                     <h3 className="line-clamp-2 text-sm font-bold leading-snug text-foreground group-hover:text-primary">{e.title}</h3>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {new Date(e.start_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                       {e.is_virtual ? " · Virtual" : e.location ? ` · ${e.location}` : ""}
                     </p>

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import EmptyState from "@/components/EmptyState";
+import FilterPills from "@/components/FilterPills";
+import FirstListing from "@/components/FirstListing";
+import SectionHeading from "@/components/home/SectionHeading";
+import { DIRECTORY_PHOTOS } from "@/data/section-photos";
+import { SERVICE_TOPICS, servicePath } from "@/lib/services";
 import OtherServices from "@/components/OtherServices";
 import PageHeader from "@/components/PageHeader";
 import SEOHead from "@/components/SEOHead";
@@ -20,6 +24,7 @@ import {
 import { directoryHubSeo, kindNoun } from "@/lib/seo-keywords";
 
 const PAGE_SIZE = 24;
+const MORE = "__more";
 
 interface Props {
   kind: DirectoryKind;
@@ -36,6 +41,7 @@ const DirectoryPage = ({ kind }: Props) => {
   const [page, setPage] = useState(0);
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [allTags, setAllTags] = useState(false);
   const sentinel = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => setSearchInput(q), [q]);
@@ -146,7 +152,8 @@ const DirectoryPage = ({ kind }: Props) => {
     [kind, county, tag, q, total, items.length],
   );
 
-  const activeFilters = [county, tag].filter(Boolean).length;
+  const narrowed = Boolean(county || tag || q);
+  const topics = SERVICE_TOPICS.filter((t) => t.kinds.includes(kind)).slice(0, 4);
 
   return (
     <div className="min-h-screen bg-background">
@@ -164,9 +171,9 @@ const DirectoryPage = ({ kind }: Props) => {
           title={config.label}
           line={config.tagline}
           crumbs={[{ to: "/services", label: "Services" }]}
-          action={{ to: `${config.path}/new`, label: config.ctaPost }}
+          image={DIRECTORY_PHOTOS[config.path]?.(900)}
         >
-                        <form
+          <form
               className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -179,7 +186,7 @@ const DirectoryPage = ({ kind }: Props) => {
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   aria-label="Search"
-                  placeholder={`Search ${config.label.toLowerCase()}…`}
+                  placeholder="Name or service"
                   className="h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-[15px] text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -202,93 +209,67 @@ const DirectoryPage = ({ kind }: Props) => {
             </form>
         </PageHeader>
 
-        <div className="container-app grid gap-6 py-6 md:py-9 lg:grid-cols-[250px_1fr] lg:gap-10">
-          {/* Sidebar filters */}
-          <aside className="hidden lg:block">
-            <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-              <p className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
-                <SlidersHorizontal className="h-4 w-4" /> {config.tagsLabel}
-              </p>
-              <div className="space-y-0.5">
-                <button
-                  onClick={() => setParam("tag", "")}
-                  className={`block w-full rounded-lg px-3 py-2 text-left text-[15px] ${!tag ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted"}`}
-                >
-                  All
-                </button>
-                {config.tagOptions.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setParam("tag", t)}
-                    className={`block w-full rounded-lg px-3 py-2 text-left text-[15px] ${tag === t ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted"}`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </aside>
-
-          <div className="min-w-0">
-            {/* Mobile tag chips */}
-            <div className="mb-4 flex gap-2 overflow-x-auto pb-1 scrollbar-thin lg:hidden">
-              <button
-                onClick={() => setParam("tag", "")}
-                className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold ${!tag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
-              >
-                All
-              </button>
-              {config.tagOptions.map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setParam("tag", t)}
-                  className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold ${tag === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-
-            {activeFilters > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                {[["county", county], ["tag", tag]].map(([key, value]) =>
-                  value ? (
-                    <button
-                      key={key as string}
-                      onClick={() => setParam(key as string, "")}
-                      className="inline-flex items-center gap-1 rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground"
-                    >
-                      {value} <X className="h-3 w-3" />
-                    </button>
-                  ) : null,
-                )}
-              </div>
-            )}
-
-            {items.length === 0 && !loading ? (
-              <EmptyState
-                title={activeFilters || q ? "Nothing matches those filters" : "Be the first listed here"}
-                line={activeFilters || q ? "Try another county, or clear the search." : "It is free and takes about two minutes. Clients call or WhatsApp you directly."}
-                action={{ to: `${config.path}/new`, label: config.ctaPost }}
-              />
-            ) : (
-              <div className={gridClassFor(kind)}>
-                {items.map((p) => (
-                  <DirectoryCard key={p.id} profile={p} />
-                ))}
-              </div>
-            )}
-
-            <div ref={sentinel} className="h-10" />
-            {loading && (
-              <div className="flex justify-center py-6">
-                <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              </div>
-            )}
-            {done && items.length > 0 && (
-              <p className="py-6 text-center text-xs text-muted-foreground">You have reached the end · {items.length} listings</p>
+        <div className="container-app py-6 md:py-9">
+          <div className="mb-7 flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-10">
+            <FilterPills
+              label={config.tagsLabel}
+              options={[
+                { key: "", label: "All" },
+                ...config.tagOptions.filter((t, n) => allTags || n < 8 || t === tag).map((t) => ({ key: t, label: t })),
+                ...(config.tagOptions.length > 8 ? [{ key: MORE, label: allTags ? "Show fewer" : `${config.tagOptions.length - 8} more` }] : []),
+              ]}
+              value={tag}
+              onChange={(key) => (key === MORE ? setAllTags((open) => !open) : setParam("tag", key))}
+            />
+            {items.length > 0 && (
+              <Link to={`${config.path}/new`} className="inline-flex h-11 shrink-0 items-center gap-2 self-start rounded-xl bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90">
+                <Plus className="h-4 w-4" aria-hidden="true" /> {config.ctaPost}
+              </Link>
             )}
           </div>
+
+          {items.length === 0 && !loading ? (
+            <FirstListing
+              title={narrowed ? "Nothing matches yet" : `Be the first in ${config.label}`}
+              line={narrowed ? "Try another county or clear the search. Or add yours, and people searching for this will find you." : "People searching for this on Google and on KenyaAdvert will land on this page."}
+              action={{ to: `${config.path}/new`, label: config.ctaPost }}
+              points={["Free, and takes about two minutes", "Your own page with photos, prices and a map", "People call or WhatsApp you directly"]}
+            >
+              {narrowed && (
+                <button type="button" onClick={() => setParams({}, { replace: true })} className="h-12 rounded-xl border border-border px-6 font-bold text-foreground hover:border-primary hover:text-primary">Clear filters</button>
+              )}
+            </FirstListing>
+          ) : (
+            <div className={gridClassFor(kind)}>
+              {items.map((p) => <DirectoryCard key={p.id} profile={p} />)}
+            </div>
+          )}
+
+          <div ref={sentinel} className="h-px" />
+          {loading && (
+            <div className="flex justify-center py-6">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            </div>
+          )}
+
+          {topics.length > 0 && (
+            <section className="mt-10 md:mt-12">
+              <SectionHeading title="Prices and what to ask first" note="Short guides, with sellers and providers for each one." />
+              <ul className={`grid gap-5 ${topics.length > 2 ? "sm:grid-cols-2 lg:grid-cols-4" : "lg:grid-cols-2"}`}>
+                {topics.map((t) => (
+                  <li key={t.slug}>
+                    <Link to={servicePath(t.slug)} className={`group ${topics.length > 2 ? "block" : "grid grid-cols-[2fr_3fr] items-center gap-5"}`}>
+                      <span className="block overflow-hidden rounded-2xl bg-muted">
+                        <img src={t.image.replace("w=1200", "w=600")} alt="" loading="lazy" width={600} height={400} className="aspect-[3/2] w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                      </span>
+                      <span className="block"><span className={`block font-heading text-lg font-bold leading-tight text-foreground group-hover:text-primary ${topics.length > 2 ? "mt-3" : "md:text-xl"}`}>{t.name}</span>
+                      <span className="mt-1 line-clamp-3 text-[15px] leading-snug text-muted-foreground">{t.priceGuide}</span></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
         <OtherServices except={config.path} />
       </main>

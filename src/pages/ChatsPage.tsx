@@ -34,7 +34,7 @@ const ChatsPage = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { navigate("/login"); return; }
+    if (!user) { navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
 
     const fetchConvs = async () => {
       const { data: convs } = await supabase
@@ -170,8 +170,8 @@ const ChatsPage = () => {
     <div className="min-h-screen bg-background flex flex-col">
       <SEOHead title="Messages — Chat with Buyers & Sellers" description="Chat securely with buyers and sellers on KenyaAdvert." canonical="https://www.kenyaadverts.com/chats" />
       <Navbar />
-      <div className="flex-1 px-4 md:px-8 lg:px-16 xl:px-24 py-4">
-        <h1 className="font-heading font-bold text-xl text-foreground mb-4">My Chats</h1>
+      <div className="flex-1 container-app py-4">
+        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-4">My Chats</h1>
 
         {loading ? (
           <div className="flex justify-center py-20">
@@ -191,7 +191,7 @@ const ChatsPage = () => {
             {/* Conversation list */}
             <div className={`border-r border-border/60 flex flex-col ${selectedConv ? "hidden md:flex" : "flex"}`}>
               <div className="p-3 border-b border-border/40">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Conversations</p>
+                <p className="text-xs font-medium text-muted-foreground ">Conversations</p>
               </div>
               <div className="flex-1 overflow-auto">
                 {conversations.map((conv) => (
@@ -206,17 +206,17 @@ const ChatsPage = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-medium text-sm text-foreground truncate">{conv.other_name}</p>
-                        <span className="text-[10px] text-muted-foreground flex-shrink-0">
+                        <span className="text-xs text-muted-foreground flex-shrink-0">
                           {new Date(conv.updated_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}
                         </span>
                       </div>
-                      <p className="text-[11px] text-primary truncate font-medium">{conv.ad_title}</p>
+                      <p className="text-xs text-primary truncate font-medium">{conv.ad_title}</p>
                       <div className="flex items-center justify-between gap-2 mt-0.5">
                         {conv.last_message && (
-                          <p className="text-[11px] text-muted-foreground truncate">{conv.last_message}</p>
+                          <p className="text-xs text-muted-foreground truncate">{conv.last_message}</p>
                         )}
                         {(conv.unread_count || 0) > 0 && (
-                          <span className="w-5 h-5 bg-primary text-primary-foreground rounded-full text-[10px] flex items-center justify-center font-bold flex-shrink-0">
+                          <span className="w-5 h-5 bg-primary text-primary-foreground rounded-full text-xs flex items-center justify-center font-bold flex-shrink-0">
                             {conv.unread_count}
                           </span>
                         )}
@@ -241,7 +241,7 @@ const ChatsPage = () => {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground truncate">{selectedConvData?.other_name}</p>
-                      <p className="text-[11px] text-primary truncate">{selectedConvData?.ad_title}</p>
+                      <p className="text-xs text-primary truncate">{selectedConvData?.ad_title}</p>
                     </div>
                   </div>
 
@@ -258,7 +258,7 @@ const ChatsPage = () => {
                     {groupedMessages.map((group) => (
                       <div key={group.date}>
                         <div className="flex justify-center my-4">
-                          <span className="text-[10px] text-muted-foreground bg-muted px-3 py-1 rounded-full">{group.date}</span>
+                          <span className="text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full">{group.date}</span>
                         </div>
                         {group.msgs.map((msg) => (
                           <div key={msg.id} className={`flex mb-2 ${msg.sender_id === user.id ? "justify-end" : "justify-start"}`}>
@@ -270,7 +270,7 @@ const ChatsPage = () => {
                               }`}
                             >
                               <p>{msg.content}</p>
-                              <p className={`text-[9px] mt-1 text-right ${msg.sender_id === user.id ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                              <p className={`text-xs mt-1 text-right ${msg.sender_id === user.id ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
                                 {formatTime(msg.created_at)}
                               </p>
                             </div>

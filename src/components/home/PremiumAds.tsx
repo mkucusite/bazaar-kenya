@@ -63,7 +63,7 @@ const PremiumAds = () => {
       <div className="container-app">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">Verified · Top-ranked</p>
+            <p className="mb-2 text-xs font-bold  text-muted-foreground">Verified · Top-ranked</p>
             <div className="flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-primary/10">
                 <Crown className="w-4 h-4 text-primary" />

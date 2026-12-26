@@ -63,7 +63,7 @@ const ResetPasswordPage = () => {
         <div className="w-full max-w-sm">
           <div className="text-center mb-8">
             <LogoImage alt="KenyaAdvert" className="h-16 mx-auto mb-4" />
-            <h1 className="font-heading font-bold text-2xl text-foreground">Reset Password</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">Reset Password</h1>
             <p className="text-muted-foreground text-sm mt-1">Enter your new password</p>
           </div>
 

@@ -87,83 +87,66 @@ const RegisterPage = () => {
       <SEOHead title="Register — Create Your Free Account" description="Join KenyaAdvert for free. Post ads, save favourites, and connect with buyers and sellers across all 47 counties in Kenya." canonical="https://www.kenyaadverts.com/register" robots="noindex, follow" ogImage="https://www.kenyaadverts.com/og/og-register.png" keywords="register KenyaAdvert, create account Kenya, sign up free classifieds, join KenyaAdvert, free seller account Kenya, buyer registration, start selling Kenya, create free listing account, Kenya marketplace signup" />
       <Navbar />
       <div className="flex items-center justify-center py-8 md:py-12 px-4">
-        <div className="w-full max-w-md md:max-w-2xl lg:max-w-4xl grid lg:grid-cols-2 lg:gap-10 lg:items-stretch">
-          <div className="hidden lg:flex flex-col justify-between rounded-3xl bg-gradient-to-br from-primary to-primary/70 p-10 text-primary-foreground shadow-xl">
-            <div>
-              <LogoImage alt="KenyaAdvert" className="h-12 mb-8" />
-              <h2 className="font-heading font-bold text-3xl leading-tight mb-3">Join Kenya's safest classifieds.</h2>
-              <p className="text-sm text-primary-foreground/85 leading-relaxed">Post unlimited free ads, host events, run banner campaigns, and connect with buyers across all 47 counties.</p>
-            </div>
-            <ul className="mt-10 space-y-3 text-sm">
-              <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> 100% free signup</li>
-              <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> M-Pesa-ready payments</li>
-              <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> Verified seller badge available</li>
-            </ul>
-          </div>
-          <div className="w-full max-w-md mx-auto lg:max-w-none">
-          <div className="text-center mb-6 lg:hidden">
-            <LogoImage alt="KenyaAdvert" className="h-14 mx-auto mb-3" />
-            <h1 className="font-heading font-bold text-2xl text-foreground">Create Account</h1>
-            <p className="text-muted-foreground text-sm mt-1">Join Kenya's safest classifieds</p>
-          </div>
-          <div className="hidden lg:block mb-6">
-            <h1 className="font-heading font-bold text-3xl text-foreground">Create your account</h1>
-            <p className="text-muted-foreground text-sm mt-1">Join Kenya's safest classifieds</p>
+        <div className="w-full max-w-md">
+          <div className="w-full">
+          <div className="mb-6">
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">Create your account</h1>
+            <p className="mt-1 text-[15px] text-muted-foreground">It is free. Use it to post ads, save favourites and chat.</p>
           </div>
 
           <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-6">
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div>
-                <Label htmlFor="name" className="text-xs">Full Name</Label>
+                <Label htmlFor="name" className="text-sm">Full Name</Label>
                 <div className="relative mt-1.5">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="name" placeholder="John Doe" value={fullName} onChange={(e) => setFullName(e.target.value)} className="pl-10 h-10" required />
+                  <Input id="name" placeholder="John Doe" value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-11 pl-10 text-base" required />
                 </div>
               </div>
               <div>
-                <Label htmlFor="email" className="text-xs">Email</Label>
+                <Label htmlFor="email" className="text-sm">Email</Label>
                 <div className="relative mt-1.5">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-10 h-10" required />
+                  <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 pl-10 text-base" required />
                 </div>
               </div>
               <div>
-                <Label htmlFor="phone" className="text-xs">Phone Number</Label>
+                <Label htmlFor="phone" className="text-sm">Phone Number</Label>
                 <div className="relative mt-1.5">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="phone" placeholder="0712345678" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-10 h-10" required />
+                  <Input id="phone" placeholder="0712345678" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 pl-10 text-base" required />
                 </div>
               </div>
               <div>
-                <Label htmlFor="password" className="text-xs">Password</Label>
+                <Label htmlFor="password" className="text-sm">Password</Label>
                 <div className="relative mt-1.5">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="password" type={showPassword ? "text" : "password"} placeholder="Min 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-10 pr-10 h-10" required />
+                  <Input id="password" type={showPassword ? "text" : "password"} placeholder="Min 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pl-10 pr-10 text-base" required />
                   <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
               <div>
-                <Label htmlFor="confirm" className="text-xs">Confirm Password</Label>
+                <Label htmlFor="confirm" className="text-sm">Confirm Password</Label>
                 <div className="relative mt-1.5">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="confirm" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="pl-10 h-10" required />
+                  <Input id="confirm" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-11 pl-10 text-base" required />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-10" disabled={loading}>
+              <Button type="submit" className="h-11 w-full text-[15px] font-semibold" disabled={loading}>
                 {loading ? "Creating account..." : "Create Account"}
               </Button>
             </form>
 
             <div className="relative my-5">
               <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
-              <div className="relative flex justify-center text-[11px] uppercase"><span className="bg-card px-3 text-muted-foreground">or</span></div>
+              <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-3 text-muted-foreground">or</span></div>
             </div>
 
             <Button
               variant="outline"
-              className="w-full h-10"
+              className="h-11 w-full text-[15px] font-semibold"
               disabled={loading || googleLoading}
               onClick={async () => {
                 setGoogleLoading(true);

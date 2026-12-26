@@ -65,11 +65,11 @@ const Tags = ({ tags, max = 3 }: { tags?: string[] | null; max?: number }) => {
   return (
     <div className="flex flex-wrap gap-1.5">
       {tags.slice(0, max).map((t, index) => (
-        <span key={`${t}-${index}`} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+        <span key={`${t}-${index}`} className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
           {t}
         </span>
       ))}
-      {tags.length > max && <span className="text-[11px] text-muted-foreground">+{tags.length - max}</span>}
+      {tags.length > max && <span className="text-xs text-muted-foreground">+{tags.length - max}</span>}
     </div>
   );
 };
@@ -123,7 +123,7 @@ const DeveloperCard = ({ profile }: { profile: DirectoryProfile }) => {
           </div>
         )}
         {links.length > 1 && (
-          <span className="absolute bottom-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-semibold text-foreground backdrop-blur">
+          <span className="absolute bottom-2 right-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-semibold text-foreground backdrop-blur">
             {links.length} projects
           </span>
         )}
@@ -137,7 +137,7 @@ const DeveloperCard = ({ profile }: { profile: DirectoryProfile }) => {
         <Tags tags={profile.tags} max={4} />
         <div className="flex items-center justify-between pt-1">
           {profile.website ? (
-            <span className="flex items-center gap-1 text-[11px] font-medium text-primary">
+            <span className="flex items-center gap-1 text-xs font-medium text-primary">
               <ExternalLink className="h-3 w-3" /> {prettyHost(profile.website)}
             </span>
           ) : (
@@ -167,14 +167,14 @@ const WellnessCard = ({ profile }: { profile: DirectoryProfile }) => (
         </div>
       )}
       {profile.is_manual && (
-        <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
+        <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-xs font-bold  text-primary-foreground">
           Verified listing
         </span>
       )}
       {profile.price ? (
         <span className="absolute bottom-2 left-2 rounded-lg bg-background/95 px-2 py-1 text-sm font-bold text-foreground backdrop-blur">
           KSh {Number(profile.price).toLocaleString()}
-          <span className="text-[10px] font-medium text-muted-foreground"> {profile.price_label || "from"}</span>
+          <span className="text-xs font-medium text-muted-foreground"> {profile.price_label || "from"}</span>
         </span>
       ) : null}
     </div>
@@ -206,7 +206,7 @@ const JobRow = ({ profile }: { profile: DirectoryProfile }) => {
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
           {profile.headline || stripHtml(profile.description).slice(0, 180)}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {(profile.county || profile.town) && (
             <span className="flex items-center gap-1">
               <MapPin className="h-3 w-3" /> {[profile.town, profile.county].filter(Boolean).join(", ")}

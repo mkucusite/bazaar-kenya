@@ -3,7 +3,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import AuthGate from "@/components/AuthGate";
+import { BrowserRouter, Routes, Route, Navigate, useParams, useSearchParams } from "react-router-dom";
 import ScrollToTop from "@/components/ScrollToTop";
 import ScrollRevealer from "@/components/ScrollRevealer";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -39,7 +40,6 @@ const ChatsPage = lazy(() => import("./pages/ChatsPage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const FAQsPage = lazy(() => import("./pages/FAQsPage"));
-const MessagesPage = lazy(() => import("./pages/MessagesPage"));
 const SubscriptionsPage = lazy(() => import("./pages/SubscriptionsPage"));
 const BusinessProfilePage = lazy(() => import("./pages/BusinessProfilePage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
@@ -152,6 +152,14 @@ const ShareBannerRedirect = () => {
   return <Navigate to={`/politics/${slug}`} replace />;
 };
 
+// With ?id= it is a seller's public page; without it, your own profile form.
+const BusinessProfileRoute = () => {
+  const [params] = useSearchParams();
+  return params.get("id") ? <BusinessProfilePage /> : (
+    <AuthGate title="Sign in to edit your business profile"><BusinessProfilePage /></AuthGate>
+  );
+};
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -227,46 +235,46 @@ const AnimatedRoutes = () => {
           <Route path="/services/:slug" element={<PageWrapper><ServicePage /></PageWrapper>} />
 
           <Route path="/ads/:slug" element={<PageWrapper><AdDetailsPage /></PageWrapper>} />
-          <Route path="/post-ad" element={<PageWrapper><PostAdPage /></PageWrapper>} />
+          <Route path="/post-ad" element={<PageWrapper><AuthGate title="Sign in to post an ad"><PostAdPage /></AuthGate></PageWrapper>} />
           <Route path="/post" element={<PageWrapper><PublishHubPage /></PageWrapper>} />
           <Route path="/sell" element={<Navigate to="/post" replace />} />
           <Route path="/blog" element={<PageWrapper><BlogPage /></PageWrapper>} />
           <Route path="/blog/:slug" element={<PageWrapper><BlogPostPage /></PageWrapper>} />
-          <Route path="/my-ads" element={<PageWrapper><MyAdsPage /></PageWrapper>} />
-          <Route path="/credits" element={<PageWrapper><CreditsPage /></PageWrapper>} />
-          <Route path="/favourites" element={<PageWrapper><FavouritesPage /></PageWrapper>} />
-          <Route path="/messages" element={<PageWrapper><MessagesPage /></PageWrapper>} />
-          <Route path="/chats" element={<PageWrapper><ChatsPage /></PageWrapper>} />
-          <Route path="/alerts" element={<PageWrapper><AlertsPage /></PageWrapper>} />
-          <Route path="/notifications" element={<PageWrapper><NotificationsPage /></PageWrapper>} />
+          <Route path="/my-ads" element={<PageWrapper><AuthGate title="Sign in to see your ads"><MyAdsPage /></AuthGate></PageWrapper>} />
+          <Route path="/credits" element={<PageWrapper><AuthGate title="Sign in to buy credits"><CreditsPage /></AuthGate></PageWrapper>} />
+          <Route path="/favourites" element={<PageWrapper><AuthGate title="Sign in to see your favourites"><FavouritesPage /></AuthGate></PageWrapper>} />
+          <Route path="/messages" element={<Navigate to="/chats" replace />} />
+          <Route path="/chats" element={<PageWrapper><AuthGate title="Sign in to read your chats"><ChatsPage /></AuthGate></PageWrapper>} />
+          <Route path="/alerts" element={<PageWrapper><AuthGate title="Sign in to set search alerts"><AlertsPage /></AuthGate></PageWrapper>} />
+          <Route path="/notifications" element={<PageWrapper><AuthGate title="Sign in to see notifications"><NotificationsPage /></AuthGate></PageWrapper>} />
           <Route path="/faqs" element={<PageWrapper><FAQsPage /></PageWrapper>} />
-          <Route path="/subscriptions" element={<PageWrapper><SubscriptionsPage /></PageWrapper>} />
-          <Route path="/business-profile" element={<PageWrapper><BusinessProfilePage /></PageWrapper>} />
-          <Route path="/admin" element={<PageWrapper><AdminPage /></PageWrapper>} />
+          <Route path="/subscriptions" element={<PageWrapper><AuthGate title="Sign in to see your plan"><SubscriptionsPage /></AuthGate></PageWrapper>} />
+          <Route path="/business-profile" element={<PageWrapper><BusinessProfileRoute /></PageWrapper>} />
+          <Route path="/admin" element={<PageWrapper><AuthGate title="Admin sign in" message="This area is for KenyaAdvert staff."><AdminPage /></AuthGate></PageWrapper>} />
           <Route path="/safety-tips" element={<PageWrapper><SafetyTipsPage /></PageWrapper>} />
           <Route path="/about" element={<PageWrapper><AboutPage /></PageWrapper>} />
           <Route path="/terms" element={<PageWrapper><TermsPage /></PageWrapper>} />
           <Route path="/privacy" element={<PageWrapper><PrivacyPage /></PageWrapper>} />
-          <Route path="/settings" element={<PageWrapper><SettingsPage /></PageWrapper>} />
+          <Route path="/settings" element={<PageWrapper><AuthGate title="Sign in to change settings"><SettingsPage /></AuthGate></PageWrapper>} />
           <Route path="/advertise" element={<PageWrapper><AdvertisePage /></PageWrapper>} />
-          <Route path="/my-campaigns" element={<PageWrapper><MyCampaignsPage /></PageWrapper>} />
-          <Route path="/my-events" element={<PageWrapper><MyEventsPage /></PageWrapper>} />
+          <Route path="/my-campaigns" element={<PageWrapper><AuthGate title="Sign in to see your campaigns"><MyCampaignsPage /></AuthGate></PageWrapper>} />
+          <Route path="/my-events" element={<PageWrapper><AuthGate title="Sign in to see your events"><MyEventsPage /></AuthGate></PageWrapper>} />
 
           {/* Events */}
           <Route path="/events" element={<PageWrapper><EventsPage /></PageWrapper>} />
-          <Route path="/events/new" element={<PageWrapper><CreateEventPage /></PageWrapper>} />
+          <Route path="/events/new" element={<PageWrapper><AuthGate title="Sign in to host an event"><CreateEventPage /></AuthGate></PageWrapper>} />
           <Route path="/events/create" element={<Navigate to="/events/new" replace />} />
           <Route path="/events/:slug" element={<PageWrapper><EventDetailsPage /></PageWrapper>} />
 
           {/* Banners */}
           <Route path="/banners" element={<PageWrapper><BannersPage /></PageWrapper>} />
-          <Route path="/banners/new" element={<PageWrapper><CreateBannerPage /></PageWrapper>} />
+          <Route path="/banners/new" element={<PageWrapper><AuthGate title="Sign in to post a banner"><CreateBannerPage /></AuthGate></PageWrapper>} />
           <Route path="/banners/create" element={<Navigate to="/banners/new" replace />} />
           <Route path="/banners/:slug" element={<PageWrapper><BannerDetailsPage /></PageWrapper>} />
 
           {/* Politics */}
           <Route path="/politics" element={<PageWrapper><PoliticsPage /></PageWrapper>} />
-          <Route path="/politics/new" element={<PageWrapper><CreateBannerPage /></PageWrapper>} />
+          <Route path="/politics/new" element={<PageWrapper><AuthGate title="Sign in to post your campaign"><CreateBannerPage /></AuthGate></PageWrapper>} />
           <Route path="/politics/:slug" element={<PageWrapper><BannerDetailsPage /></PageWrapper>} />
           <Route path="/parties" element={<Navigate to="/politics" replace />} />
 

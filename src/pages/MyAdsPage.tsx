@@ -67,7 +67,7 @@ const MyAdsPage = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      navigate("/login");
+      navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return;
     }
     fetchAds(true);
@@ -186,7 +186,7 @@ const MyAdsPage = () => {
         <div className="bg-card border border-border/60 rounded-2xl p-4 md:p-6 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h1 className="font-heading font-bold text-2xl text-foreground">Manage My Ads</h1>
+              <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">Manage My Ads</h1>
               <p className="text-sm text-muted-foreground">Recently published ads appear first.</p>
             </div>
             <div className="flex items-center gap-2">

@@ -13,7 +13,7 @@ const BrandLogo = ({ variant = "full", className = "" }: Props) => (
     <img src={emblem} alt="" width={44} height={44} className="h-10 w-10 shrink-0 dark:hidden md:h-11 md:w-11" />
     <img src={emblemDark} alt="" width={44} height={44} className="hidden h-10 w-10 shrink-0 dark:block md:h-11 md:w-11" />
     {variant === "full" && (
-      <span className="truncate font-heading text-[17px] font-extrabold leading-none tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[20px]">
+      <span className="truncate font-heading text-[17px] font-bold leading-none tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-[20px]">
         Kenya<span className="text-accent">Advert</span>
       </span>
     )}

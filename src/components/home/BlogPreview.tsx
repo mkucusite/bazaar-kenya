@@ -67,7 +67,7 @@ const BlogPreview = () => {
                 </div>
                 <div className="p-5 xl:p-6">
                   {post.category && (
-                    <span className="inline-block px-2 py-0.5 bg-primary text-primary-foreground text-[10px] font-medium rounded mb-2">
+                    <span className="inline-block px-2 py-0.5 bg-primary text-primary-foreground text-xs font-medium rounded mb-2">
                       {post.category}
                     </span>
                   )}

@@ -197,7 +197,7 @@ const DirectoryDetailPage = ({ kind }: { kind: DirectoryKind }) => {
         <SEOHead title={`${config.singular} not found`} description={config.seoDescription} robots="noindex, follow" />
         <Navbar />
         <div className="container-app py-20 text-center">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Listing not found</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">Listing not found</h1>
           <Link to={config.path} className="mt-4 inline-block text-primary hover:underline">
             Back to {config.label}
           </Link>
@@ -234,25 +234,11 @@ const DirectoryDetailPage = ({ kind }: { kind: DirectoryKind }) => {
       <Navbar />
       <main className="pb-28 md:pb-12">
         <div className="container-app py-4">
-          <Button variant="ghost" className="h-9 px-2 text-muted-foreground" onClick={() => window.history.length > 1 ? navigate(-1) : navigate(config.path)}>
-            <ArrowLeft className="h-4 w-4" /> Back
-          </Button>
-        </div>
-
-        {/* Two-audience strip — visitor vs merchant */}
-        <div className="container-app mb-4 grid gap-2 sm:grid-cols-2">
-          <Link
-            to={intent.seekHref}
-            className="rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary transition hover:bg-primary/10"
-          >
-            {intent.seekLabel} →
-          </Link>
-          <Link
-            to={intent.offerHref}
-            className="rounded-2xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground transition hover:border-primary hover:text-primary"
-          >
-            {intent.offerLabel} — free →
-          </Link>
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <Link to="/services" className="inline-flex min-h-9 items-center hover:text-primary hover:underline">Services</Link>
+            <span aria-hidden="true">/</span>
+            <Link to={config.path} className="inline-flex min-h-9 items-center hover:text-primary hover:underline">{config.label}</Link>
+          </nav>
         </div>
 
         <div className="container-app grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -267,23 +253,23 @@ const DirectoryDetailPage = ({ kind }: { kind: DirectoryKind }) => {
               <div className="space-y-3 p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   {profile.is_verified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-primary">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold  text-primary">
                       <BadgeCheck className="h-3.5 w-3.5" /> Verified
                     </span>
                   )}
                   {profile.is_featured && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-1 text-xs font-bold  text-amber-700 dark:text-amber-400">
                       <Sparkles className="h-3.5 w-3.5" /> Featured
                     </span>
                   )}
                    {profile.tags?.slice(0, 3).map((t, index) => (
-                     <span key={`${t}-${index}`} className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                     <span key={`${t}-${index}`} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                       {t}
                     </span>
                   ))}
                 </div>
 
-                <h1 className="break-words font-heading text-2xl font-bold text-foreground md:text-3xl">
+                <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] break-words">
                   {profile.name}
                   {profile.kind === "job" && profile.organisation ? (
                     <span className="font-normal text-muted-foreground"> at {profile.organisation}</span>
@@ -386,7 +372,7 @@ const DirectoryDetailPage = ({ kind }: { kind: DirectoryKind }) => {
                           {link.title || prettyHost(link.url)}
                         </p>
                         {link.description && <p className="line-clamp-2 text-xs text-muted-foreground">{link.description}</p>}
-                        <p className="flex items-center gap-1 text-[11px] font-medium text-primary">
+                        <p className="flex items-center gap-1 text-xs font-medium text-primary">
                           <ExternalLink className="h-3 w-3" /> {prettyHost(link.url)}
                         </p>
                       </div>
@@ -473,7 +459,7 @@ const DirectoryDetailPage = ({ kind }: { kind: DirectoryKind }) => {
                     <span className="max-w-[45%] truncate text-xs font-medium text-muted-foreground">{prettyHost(profile.website)}</span>
                   </a>
                 )}
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Numbers are hidden from scrapers — tap once to reveal.
                 </p>
               </div>

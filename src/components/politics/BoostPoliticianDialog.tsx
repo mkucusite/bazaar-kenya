@@ -136,9 +136,9 @@ const BoostPoliticianDialog = ({ open, onOpenChange, politician, onBoosted }: Bo
                 amount === p.amount ? "border-primary bg-primary/5 text-primary" : "border-border bg-card text-foreground hover:border-primary/40"
               }`}
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{p.label}</div>
+              <div className="text-xs font-semibold  opacity-80">{p.label}</div>
               <div className="text-sm font-bold">KSh {p.amount.toLocaleString()}</div>
-              <div className="mt-1 text-[10px] opacity-70">{p.reach}</div>
+              <div className="mt-1 text-xs opacity-70">{p.reach}</div>
             </button>
           ))}
         </div>

@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Loader2, ShieldCheck, Smartphone } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
-import { initiatePayment } from "@/lib/payments";
-import { supabase } from "@/integrations/supabase/client";
+import { initiatePayment, waitForPayment } from "@/lib/payments";
 
 interface Props {
   open: boolean;
@@ -22,41 +21,6 @@ const BuyProductDialog = ({ open, onOpenChange, productId, productTitle, price, 
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
-
-  const poll = (transactionId: string) => {
-    setWaiting(true);
-    let ticks = 0;
-    timer.current = setInterval(async () => {
-      ticks += 1;
-      const { data } = await supabase
-        .from("payments")
-        .select("payment_status")
-        .eq("transaction_id", transactionId)
-        .maybeSingle();
-
-      if (data?.payment_status === "completed" || data?.payment_status === "success") {
-        if (timer.current) clearInterval(timer.current);
-        setWaiting(false);
-        toast({ title: "Payment received", description: "Your download is now unlocked." });
-        onPaid();
-        onOpenChange(false);
-        return;
-      }
-      if (data?.payment_status === "failed" || ticks > 40) {
-        if (timer.current) clearInterval(timer.current);
-        setWaiting(false);
-        toast({
-          title: ticks > 40 ? "Still waiting for M-Pesa" : "Payment failed",
-          description: "If you were charged, refresh this page in a moment.",
-          variant: "destructive",
-        });
-      }
-    }, 3000);
-  };
-
   const pay = async () => {
     const clean = phone.replace(/\D/g, "");
     if (clean.length < 9) {
@@ -73,8 +37,19 @@ const BuyProductDialog = ({ open, onOpenChange, productId, productTitle, price, 
         user_id: userId,
       });
       toast({ title: "Check your phone", description: "Enter your M-Pesa PIN to complete the purchase." });
-      if (res?.transaction_id || res?.payment?.transaction_id) {
-        poll(res.transaction_id || res.payment.transaction_id);
+      setWaiting(true);
+      const status = await waitForPayment(res.transaction_id);
+      setWaiting(false);
+      if (status === "completed") {
+        toast({ title: "Payment received", description: "Your download is now unlocked." });
+        onPaid();
+        onOpenChange(false);
+      } else {
+        toast({
+          title: status === "failed" ? "Payment failed" : "Still waiting for M-Pesa",
+          description: status === "failed" ? "You were not charged." : "If you paid, refresh this page in a moment.",
+          variant: "destructive",
+        });
       }
     } catch (e: any) {
       toast({ title: "Payment failed", description: e?.message || "Try again", variant: "destructive" });
@@ -106,7 +81,7 @@ const BuyProductDialog = ({ open, onOpenChange, productId, productTitle, price, 
             </div>
           </div>
 
-          <p className="flex items-start gap-2 rounded-xl bg-secondary/50 p-3 text-[11px] text-muted-foreground">
+          <p className="flex items-start gap-2 rounded-xl bg-secondary/50 p-3 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
             You will get an STK push instantly. The download unlocks automatically once M-Pesa confirms the payment.
           </p>

@@ -183,7 +183,6 @@ const CreateBannerPage = () => {
           banner_id: (data as any).id,
           user_id: user.id,
         });
-        await supabase.from("banner_campaigns" as any).update({ payment_id: result.payment_id } as any).eq("id", (data as any).id);
         toast.success("STK push sent — check your phone");
         setPaymentMessage("Waiting for M-Pesa confirmation...");
         const started = Date.now();
@@ -239,7 +238,7 @@ const CreateBannerPage = () => {
       <SEOHead title="Create a Banner | KenyaAdvert" description="Promote your business, event, or political campaign with a shareable banner page on KenyaAdvert." canonical="https://www.kenyaadverts.com/banners/new" />
       <Navbar />
       <main className="container-app max-w-2xl py-6 md:py-10">
-        <h1 className="mb-1 text-3xl font-bold flex items-center gap-2"><Megaphone className="h-7 w-7 text-primary" />{isPoliticalFlow ? "Create Political Campaign" : "Create Banner"}</h1>
+        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-1 flex items-center gap-2"><Megaphone className="h-7 w-7 text-primary" />{isPoliticalFlow ? "Create Political Campaign" : "Create Banner"}</h1>
         <p className="mb-6 text-sm text-muted-foreground">{isPoliticalFlow ? "Set up a dedicated campaign page for your 2027 political run." : "Create a shareable showcase for a brand, NGO or cause."}</p>
 
         <form onSubmit={onSubmit} className="space-y-5">
@@ -278,7 +277,7 @@ const CreateBannerPage = () => {
                         className={`rounded-lg border-2 p-2 text-left transition ${active ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}
                       >
                         <p className="text-xs font-bold text-foreground">KSh {tier.toLocaleString()}</p>
-                        <p className="text-[10px] text-muted-foreground">{labels[tier]}</p>
+                        <p className="text-xs text-muted-foreground">{labels[tier]}</p>
                       </button>
                     );
                   })}

@@ -48,7 +48,7 @@ const MyAdCard = ({ ad, selected, onSelect, onViewLive, onShare, onEdit, onDelet
 
         <p className="text-primary font-bold text-base">{formatAdPrice(ad.price)}</p>
 
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>{formatAdDate(ad.created_at)}</span>
           <span className={`px-2 py-0.5 rounded font-medium ${statusStyles[ad.status || "active"] || statusStyles.active}`}>
             {ad.status || "active"}

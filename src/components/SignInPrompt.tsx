@@ -142,7 +142,7 @@ const SignInPrompt = () => {
           </Link>
         </div>
 
-        <p className="text-[11px] text-muted-foreground text-center mt-3">
+        <p className="text-xs text-muted-foreground text-center mt-3">
           By continuing you agree to our{" "}
           <Link to="/terms" className="underline">Terms</Link> and{" "}
           <Link to="/privacy" className="underline">Privacy Policy</Link>.

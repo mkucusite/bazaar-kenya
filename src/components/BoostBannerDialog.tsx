@@ -137,12 +137,12 @@ const BoostBannerDialog = ({ open, onOpenChange, banner, onBoosted }: BoostBanne
                 }`}
               >
                 {isPolitician && i === 1 && (
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-2 py-0.5 text-[9px] font-black text-white uppercase tracking-wide">
+                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-white ">
                     Popular
                   </span>
                 )}
-                <div className="text-base font-black">KSh {p.toLocaleString()}</div>
-                <div className="text-[10px] font-medium opacity-60 mt-0.5">{labels[i]}</div>
+                <div className="text-base font-bold">KSh {p.toLocaleString()}</div>
+                <div className="text-xs font-medium opacity-60 mt-0.5">{labels[i]}</div>
               </button>
             );
           })}
@@ -161,7 +161,7 @@ const BoostBannerDialog = ({ open, onOpenChange, banner, onBoosted }: BoostBanne
             <Zap className="h-4 w-4 text-orange-500 shrink-0" />
             <p className="text-xs text-orange-700 dark:text-orange-400 font-medium">
               Est. reach:{" "}
-              <span className="font-black">
+              <span className="font-bold">
                 {amount === 1000 ? "5,000–10,000" : amount === 3000 ? "20,000–40,000" : "60,000–100,000"}
               </span>{" "}
               Kenyan voters
@@ -226,7 +226,7 @@ const BoostBannerDialog = ({ open, onOpenChange, banner, onBoosted }: BoostBanne
           )}
         </Button>
 
-        <p className="mt-3 text-center text-[11px] text-muted-foreground">
+        <p className="mt-3 text-center text-xs text-muted-foreground">
           Secure payment via M-Pesa STK Push. No card required.
         </p>
       </SheetContent>

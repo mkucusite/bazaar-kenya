@@ -99,7 +99,7 @@ const MyEventsPage = () => {
       <Navbar />
       <main className="container-app py-6 md:py-10">
         <div className="mb-6 flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">My Events</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">My Events</h1>
           <Button onClick={() => navigate("/events/new")}><PlusCircle className="mr-2 h-4 w-4" />New Event</Button>
         </div>
         {loading ? <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : events.length === 0 ? (

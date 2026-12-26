@@ -225,7 +225,7 @@ const SettingsPage = () => {
         <div className="min-h-screen flex items-center justify-center bg-background">
           <div className="text-center space-y-4">
             <p className="text-muted-foreground">Please sign in to access settings.</p>
-            <Button onClick={() => navigate("/login")}>Sign In</Button>
+            <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)}>Sign In</Button>
           </div>
         </div>
         <Footer />
@@ -239,7 +239,7 @@ const SettingsPage = () => {
       <Navbar />
       <main className="min-h-screen bg-background py-6 md:py-10">
         <div className="container-app max-w-4xl">
-          <h1 className="text-2xl font-heading font-bold text-foreground mb-6">Settings</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-6">Settings</h1>
 
           <div className="flex flex-col md:flex-row gap-6">
             {/* Tab navigation */}
@@ -328,7 +328,7 @@ const SettingsPage = () => {
                 <div className="space-y-5">
                   <h2 className="text-lg font-semibold text-foreground">Notification Preferences</h2>
                   <div className="space-y-4">
-                    <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Email Notifications</h3>
+                    <h3 className="text-sm font-medium text-muted-foreground ">Email Notifications</h3>
                     {[
                       { key: "email_messages" as const, label: "New messages" },
                       { key: "email_ad_expiry" as const, label: "Ad expiry reminders" },
@@ -343,7 +343,7 @@ const SettingsPage = () => {
                       </div>
                     ))}
                     <Separator />
-                    <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Push Notifications</h3>
+                    <h3 className="text-sm font-medium text-muted-foreground ">Push Notifications</h3>
                     {[
                       { key: "push_messages" as const, label: "New messages" },
                       { key: "push_ad_expiry" as const, label: "Ad expiry reminders" },

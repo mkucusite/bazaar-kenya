@@ -93,7 +93,6 @@ const ClaimPoliticianDialog = ({ open, onOpenChange, politician, onClaimed }: Pr
         banner_id: bannerId, user_id: user.id,
       });
       if (!result?.success) throw new Error(result?.error || "Payment failed");
-      await supabase.from("banner_campaigns" as any).update({ payment_id: result.payment_id } as any).eq("id", bannerId);
       toast.success("STK Push sent. Enter your M-Pesa PIN.");
       setPayState("polling");
 
@@ -175,7 +174,7 @@ const ClaimPoliticianDialog = ({ open, onOpenChange, politician, onClaimed }: Pr
         <Button onClick={handleClaim} disabled={isProcessing || payState === "success"} className="w-full h-12 mt-5 text-base font-semibold" size="lg">
           {isProcessing ? (<><Loader2 className="w-4 h-4 animate-spin mr-2" />{payState === "polling" ? "Waiting…" : "Processing…"}</>) : (<><BadgeCheck className="w-4 h-4 mr-2" />Pay KSh {CLAIM_PRICE.toLocaleString()} & claim profile</>)}
         </Button>
-        <p className="mt-3 text-[11px] text-muted-foreground text-center">
+        <p className="mt-3 text-xs text-muted-foreground text-center">
           After payment, this profile is linked to your KenyaAdverts account and appears under "My Campaigns" where you can edit and publish changes.
         </p>
       </SheetContent>

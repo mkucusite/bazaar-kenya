@@ -12,7 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadFile } from "@/services/uploadService";
-import { initiatePayment, verifyPayment } from "@/lib/payments";
+import { initiatePayment, waitForPayment } from "@/lib/payments";
 import { Check, Wand2, ArrowLeft, ArrowRight, Crown, Star, Zap, Loader2, Camera, X, ChevronRight, Monitor, Home, Car, Wrench, Building2, Briefcase, Trophy, Package, Tractor, Settings, Hammer, Shirt, Tag, Store, FileText, MapPinned, Navigation } from "lucide-react";
 import { compressImages } from "@/lib/image-compress";
 import { useSiteConfig, getPrice } from "@/hooks/use-site-config";
@@ -298,7 +298,7 @@ const PostAdPage = () => {
           <h1 className="font-heading font-bold text-xl text-foreground mb-3">Sign in to Post an Ad</h1>
           <p className="text-muted-foreground text-sm mb-6">You need an account to post ads on KenyaAdvert</p>
           <div className="flex gap-3 justify-center">
-            <Button onClick={() => navigate("/login")} className="h-10">Sign In</Button>
+            <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)} className="h-10">Sign In</Button>
             <Button variant="outline" onClick={() => navigate("/register")} className="h-10">Register</Button>
           </div>
         </div>
@@ -362,7 +362,7 @@ const PostAdPage = () => {
         toast({ title: "Description generated!" });
       }
     } catch (err: any) {
-      toast({ title: "AI generation failed", description: err.message, variant: "destructive" });
+      toast({ title: "The writing helper is not available right now", description: "Describe the item in your own words: condition, age, what is included." });
     } finally {
       setAiLoading(false);
     }
@@ -389,38 +389,8 @@ const PostAdPage = () => {
     );
   };
 
-  const getPlainWordCount = (value: string) => {
-    const plain = value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
-    return plain ? plain.split(/\s+/).length : 0;
-  };
-
-  const buildLocalExpandedDescription = () => {
-    const item = title.trim() || "This item";
-    const place = [town, county].filter(Boolean).join(", ") || "Kenya";
-    const cat = selectedSubcategory || selectedCategory || "marketplace";
-    const state = condition || "good condition";
-    return `${item} is available in ${place}. This ${cat.toLowerCase()} listing is in ${state.toLowerCase()} and is suitable for buyers looking for a practical, ready-to-use option at a fair market price. The item has been described clearly so interested buyers can understand the main value, condition, and expected use before making contact. It is ideal for personal, home, business, or everyday use depending on your needs. Serious buyers can call or WhatsApp for viewing, confirmation of details, and quick arrangements.`;
-  };
-
-  const publishAd = async (badge: string) => {
-    let finalDescription = description.trim();
-    if (getPlainWordCount(finalDescription) < 25) {
-      setAiLoading(true);
-      try {
-        const { data, error } = await supabase.functions.invoke("generate-description", {
-          body: { title, category: selectedCategory, subcategory: selectedSubcategory, condition, description: finalDescription, targetWords: 110 },
-        });
-        if (error) throw error;
-        if (data?.description) finalDescription = data.description.trim();
-      } catch (err) {
-        finalDescription = buildLocalExpandedDescription();
-      } finally {
-        setAiLoading(false);
-      }
-
-      if (getPlainWordCount(finalDescription) < 60) finalDescription = buildLocalExpandedDescription();
-      setDescription(finalDescription);
-    }
+  const publishAd = async (): Promise<string | null> => {
+    const finalDescription = description.trim();
     setPublishing(true);
     setUploadProgress(0);
 
@@ -445,7 +415,7 @@ const PostAdPage = () => {
       setPublishing(false);
       setPaymentLoading(false);
       toast({ title: "Photos could not upload", description: "Check your connection and try again.", variant: "destructive" });
-      return;
+      return null;
     }
 
     // Resolve category_id and subcategory_id
@@ -488,7 +458,6 @@ const PostAdPage = () => {
         phone,
         whatsapp: whatsapp || null,
         images: imageUrls,
-        badge,
         status: "active",
         category_id: categoryId,
         subcategory_id: subcategoryId,
@@ -502,7 +471,7 @@ const PostAdPage = () => {
       setPublishing(false);
       setPaymentLoading(false);
       toast({ title: "Error posting ad", description: error.message, variant: "destructive" });
-      return;
+      return null;
     }
 
     void supabase.functions.invoke("seo-gemini", {
@@ -519,94 +488,53 @@ const PostAdPage = () => {
       },
     });
 
-    // Deduct credits if user opted (only for silver/gold to reduce payment amount)
-    if (useCredits && creditsBalance && creditsBalance > 0 && (badge === "silver" || badge === "gold")) {
-      const creditsToUse = Math.min(creditsBalance, badge === "silver" ? 5 : 10);
-      await supabase
-        .from("credits")
-        .update({ balance: creditsBalance - creditsToUse, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
-      setCreditsBalance(creditsBalance - creditsToUse);
-    }
-
     if (draftKey) localStorage.removeItem(draftKey);
     setPostedAdId(data?.id || null);
     setPaymentLoading(false);
     setPublishing(false);
     setSuccess(true);
-    toast({ title: "Ad posted successfully!" });
-  };
-
-  const getPaymentErrorMessage = (message?: string) => {
-    if (!message) return "Payment failed. Please try again.";
-    if (message.toLowerCase().includes("payhero credentials not configured")) {
-      return "Payment is temporarily unavailable while gateway credentials are being finalized.";
-    }
-    return message;
+    toast({ title: "Your ad is live" });
+    return data?.id || null;
   };
 
   const handleSubmit = async () => {
-    if (selectedPackage === "standard") {
-      await publishAd("standard");
-      return;
-    }
-
-    // Calculate amount after credits
-    const silverPrice = getPrice(siteConfig, "silver_price", 299);
-    const goldPrice = getPrice(siteConfig, "gold_price", 599);
-    const baseAmount = selectedPackage === "silver" ? silverPrice : goldPrice;
-    const creditsToApply = useCredits && creditsBalance ? Math.min(creditsBalance, selectedPackage === "silver" ? 5 : 10) : 0;
-    const amount = Math.max(baseAmount - creditsToApply, 0);
-    setPaymentLoading(true);
-    setPublishing(true);
-
+    // The ad goes live first, so a failed payment never costs the seller their listing.
+    const adId = await publishAd();
+    if (!adId || selectedPackage === "standard") return;
+    const price = selectedPackage === "silver" ? silverPrice : goldPrice;
+    const credits = useCredits && creditsBalance ? Math.min(creditsBalance, price) : 0;
     try {
-      const result = await initiatePayment({ phone: mpesaPhone, amount, package_type: selectedPackage, user_id: user.id });
-      setPaymentStatus("pending");
-      toast({ title: "Check your phone", description: "Enter your M-Pesa PIN to complete payment" });
-
-      const interval = setInterval(async () => {
-        try {
-          const status = await verifyPayment(result.transaction_id);
-          if (status.status === "completed") {
-            clearInterval(interval);
-            setPaymentStatus("completed");
-            await publishAd(selectedPackage);
-          } else if (status.status === "failed") {
-            clearInterval(interval);
-            setPaymentStatus("failed");
-            setPaymentLoading(false);
-            setPublishing(false);
-            toast({ title: "Payment failed", description: "Please try again", variant: "destructive" });
-          }
-        } catch {
-          // keep polling
+      const result = await initiatePayment({
+        phone: mpesaPhone, amount: price - credits, credits_used: credits, package_type: selectedPackage, ad_id: adId, user_id: user!.id,
+      });
+      if (result.status !== "completed") {
+        setPaymentStatus("pending");
+        toast({ title: "Check your phone", description: "Enter your M-Pesa PIN to finish the upgrade." });
+        const status = await waitForPayment(result.transaction_id);
+        setPaymentStatus(status);
+        if (status !== "completed") {
+          toast({ title: "Your ad is live, but the upgrade was not paid", description: "You can upgrade it any time from My ads.", variant: "destructive" });
+          return;
         }
-      }, 3000);
-
-      setTimeout(() => {
-        clearInterval(interval);
-        setPaymentLoading(false);
-        setPublishing(false);
-      }, 120000);
+      }
+      setPaymentStatus("completed");
+      toast({ title: `${selectedPackage === "gold" ? "Gold" : "Silver"} is on` });
     } catch (err: any) {
-      setPaymentLoading(false);
-      setPublishing(false);
-      toast({ title: "Payment error", description: getPaymentErrorMessage(err?.message), variant: "destructive" });
+      toast({ title: "Your ad is live, but the upgrade did not start", description: err?.message, variant: "destructive" });
     }
   };
 
-  const silverPrice = getPrice(siteConfig, "silver_price", 299);
-  const goldPrice = getPrice(siteConfig, "gold_price", 599);
+  const silverPrice = getPrice(siteConfig, "boost_silver_price", 299);
+  const goldPrice = getPrice(siteConfig, "boost_gold_price", 599);
 
   const getPackageDisplayPrice = (pkgId: string, basePrice: string) => {
     if (!useCredits || !creditsBalance || creditsBalance <= 0) return basePrice;
     if (pkgId === "silver") {
-      const discount = Math.min(creditsBalance, 5);
+      const discount = Math.min(creditsBalance, silverPrice);
       return `KSh ${silverPrice - discount}`;
     }
     if (pkgId === "gold") {
-      const discount = Math.min(creditsBalance, 10);
+      const discount = Math.min(creditsBalance, goldPrice);
       return `KSh ${goldPrice - discount}`;
     }
     return basePrice;
@@ -696,7 +624,7 @@ const PostAdPage = () => {
                     >
                       {i < step ? <Check className="w-4 h-4" /> : i + 1}
                     </div>
-                    <span className={`text-[10px] mt-1.5 text-center ${i <= step ? "text-foreground font-medium" : "text-muted-foreground"}`}>{s}</span>
+                    <span className={`text-xs mt-1.5 text-center ${i <= step ? "text-foreground font-medium" : "text-muted-foreground"}`}>{s}</span>
                   </div>
                   {i < STEPS.length - 1 && <div className={`flex-1 h-0.5 mx-2 mt-[-14px] rounded ${i < step ? "bg-primary" : "bg-muted"}`} />}
                 </div>
@@ -740,7 +668,7 @@ const PostAdPage = () => {
                               className="w-full text-left text-sm px-3 py-2.5 rounded-lg active:bg-muted transition-colors flex items-center justify-between text-muted-foreground"
                             >
                               <span>{sub}</span>
-                              <span className="text-[10px] text-muted-foreground/70 bg-muted px-2 py-0.5 rounded-full">1 credit</span>
+                              <span className="text-xs text-muted-foreground/70 bg-muted px-2 py-0.5 rounded-full">1 credit</span>
                             </button>
                           ))}
                         </div>
@@ -764,7 +692,7 @@ const PostAdPage = () => {
                       <div className="aspect-square rounded-xl overflow-hidden border-2 border-primary bg-muted">
                         <img src={photoPreviews[idx]} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
                         {idx === mainPhotoIndex && (
-                          <span className="absolute top-1.5 left-1.5 bg-primary text-primary-foreground text-[9px] px-1.5 py-0.5 rounded font-bold">MAIN</span>
+                          <span className="absolute top-1.5 left-1.5 bg-primary text-primary-foreground text-xs px-1.5 py-0.5 rounded font-bold">MAIN</span>
                         )}
                         {idx !== mainPhotoIndex && (
                           <button
@@ -774,7 +702,7 @@ const PostAdPage = () => {
                               e.stopPropagation();
                               setMainPhotoIndex(idx);
                             }}
-                            className="absolute bottom-1.5 left-1.5 bg-card/90 text-foreground text-[9px] px-1.5 py-0.5 rounded font-semibold"
+                            className="absolute bottom-1.5 left-1.5 bg-card/90 text-foreground text-xs px-1.5 py-0.5 rounded font-semibold"
                           >
                             Set Main
                           </button>
@@ -789,7 +717,7 @@ const PostAdPage = () => {
                     ) : (
                       <label className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer active:border-primary/50 transition-colors bg-muted/30">
                         <Camera className="w-5 h-5 text-muted-foreground mb-1" />
-                        <span className="text-[10px] text-muted-foreground">{idx === 0 ? "Main" : `Photo ${idx + 1}`}</span>
+                        <span className="text-xs text-muted-foreground">{idx === 0 ? "Main" : `Photo ${idx + 1}`}</span>
                         <input type="file" accept=".jpg,.jpeg,.png,.heic" multiple onChange={handlePhotos} className="hidden" />
                       </label>
                     )}
@@ -797,7 +725,7 @@ const PostAdPage = () => {
                 ))}
               </div>
 
-              <p className="text-[11px] text-muted-foreground mb-6 text-center">JPG, PNG, HEIC — Max 10MB each. Select multiple at once.</p>
+              <p className="text-xs text-muted-foreground mb-6 text-center">JPG, PNG, HEIC — Max 10MB each. Select multiple at once.</p>
 
               <div className="flex gap-3">
                 <Button variant="outline" onClick={() => setStep(0)} className="h-12 flex-1">
@@ -908,7 +836,7 @@ const PostAdPage = () => {
               {dynamicFields.length > 0 && (
                 <div className="bg-card rounded-xl border border-border/60 p-4 space-y-4">
                   <h3 className="font-heading font-semibold text-sm text-foreground">{selectedSubcategory || selectedCategory} Details</h3>
-                  <p className="text-[11px] text-muted-foreground -mt-2">Fill what applies. These appear as a clean specs table on your listing.</p>
+                  <p className="text-xs text-muted-foreground -mt-2">Fill what applies. These appear as a clean specs table on your listing.</p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {dynamicFields.map((field) => {
                       const colSpan = field.fullWidth ? "sm:col-span-2" : "";
@@ -991,7 +919,7 @@ const PostAdPage = () => {
                     </Button>
                   </div>
                   {storeLatitude && storeLongitude && (
-                    <p className="text-[11px] font-medium text-primary">Pin set: {storeLatitude}, {storeLongitude}</p>
+                    <p className="text-xs font-medium text-primary">Pin set: {storeLatitude}, {storeLongitude}</p>
                   )}
                 </div>
 
@@ -1036,7 +964,7 @@ const PostAdPage = () => {
                 <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 mb-5 flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-foreground">Your Credits: <span className="text-primary font-bold">{creditsBalance}</span></p>
-                    <p className="text-[11px] text-muted-foreground">Use credits to reduce Silver/Gold package price</p>
+                    <p className="text-xs text-muted-foreground">Use credits to reduce Silver/Gold package price</p>
                   </div>
                   {creditsBalance > 0 && (selectedPackage === "silver" || selectedPackage === "gold") && (
                     <label className="flex items-center gap-2 cursor-pointer">
@@ -1073,7 +1001,7 @@ const PostAdPage = () => {
                     </div>
                     <ul className="space-y-1">
                       {pkg.features.map((f) => (
-                        <li key={f} className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        <li key={f} className="text-xs text-muted-foreground flex items-center gap-1.5">
                           <Check className={`w-3 h-3 flex-shrink-0 ${pkg.color}`} /> {f}
                         </li>
                       ))}

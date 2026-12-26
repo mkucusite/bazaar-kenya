@@ -34,7 +34,7 @@ const JustListedTicker = () => {
   return (
     <div className="relative overflow-hidden border-y border-border/60 bg-gradient-to-r from-primary/5 via-card to-primary/5">
       <div className="container-app flex items-center gap-3 py-2">
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold  text-emerald-700 dark:text-emerald-400">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
           <Sparkles className="h-3 w-3" /> Just Listed
         </span>

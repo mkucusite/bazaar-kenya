@@ -72,48 +72,27 @@ const LoginPage = () => {
       <SEOHead title="Login — Sign In to Your Account" description="Sign in to KenyaAdvert to manage your ads, messages, and favourites across all 47 counties." canonical="https://www.kenyaadverts.com/login" robots="noindex, follow" ogImage="https://www.kenyaadverts.com/og/og-login.png" keywords="login KenyaAdvert, sign in Kenya classifieds, KenyaAdvert account login, manage ads Kenya, my account KenyaAdvert, seller login Kenya, buyer login, classifieds sign in" />
       <Navbar />
       <div className="flex items-center justify-center py-8 md:py-14 px-4">
-        <div className="w-full max-w-md md:max-w-2xl lg:max-w-4xl grid lg:grid-cols-2 lg:gap-10 lg:items-stretch">
-          {/* Brand side panel — visible from tablet up */}
-          <div className="hidden lg:flex flex-col justify-between rounded-3xl bg-gradient-to-br from-primary to-primary/70 p-10 text-primary-foreground shadow-xl">
-            <div>
-              <img src="/lovable-uploads/f47ecfaa-1a95-4ab9-8798-087b04ec729e.webp" alt="KenyaAdvert" className="h-20 w-auto mb-8 rounded-md bg-card/95 p-2" />
-              <h2 className="font-heading font-bold text-3xl leading-tight mb-3">Kenya's safest classifieds — welcome back.</h2>
-              <p className="text-sm text-primary-foreground/85 leading-relaxed">Manage your ads, chat with buyers, and grow your business across all 47 counties.</p>
-            </div>
-            <ul className="mt-10 space-y-3 text-sm">
-              <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> Free to post</li>
-              <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> Verified sellers</li>
-              <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" /> Local M-Pesa payments</li>
-            </ul>
-          </div>
-
-          <div className="w-full max-w-md mx-auto lg:max-w-none">
-          <div className="text-center mb-6 lg:hidden">
-            <img src="/lovable-uploads/f47ecfaa-1a95-4ab9-8798-087b04ec729e.webp" alt="KenyaAdvert" className="h-16 w-auto mx-auto mb-3 rounded-md bg-card/95 p-2" />
-          </div>
-          <div className="hidden lg:block mb-6">
-            <h1 className="font-heading font-bold text-3xl text-foreground">Welcome back</h1>
-            <p className="text-muted-foreground text-sm mt-1">Sign in to your KenyaAdvert account</p>
-          </div>
-          <div className="lg:hidden text-center mb-4">
-            <h1 className="font-heading font-bold text-2xl text-foreground">Welcome Back</h1>
-            <p className="text-muted-foreground text-sm mt-1">Sign in to your KenyaAdvert account</p>
+        <div className="w-full max-w-md">
+          <div className="w-full">
+          <div className="mb-6">
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[34px]">Welcome back</h1>
+            <p className="mt-1 text-[15px] text-muted-foreground">Sign in to manage your ads, chats and favourites.</p>
           </div>
 
           <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-6">
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <Label htmlFor="email" className="text-xs">Email</Label>
+                <Label htmlFor="email" className="text-sm">Email</Label>
                 <div className="relative mt-1.5">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-10 h-10" required />
+                  <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 pl-10 text-base" required />
                 </div>
               </div>
               <div>
-                <Label htmlFor="password" className="text-xs">Password</Label>
+                <Label htmlFor="password" className="text-sm">Password</Label>
                 <div className="relative mt-1.5">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="password" type={showPassword ? "text" : "password"} placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} className="pl-10 pr-10 h-10" required />
+                  <Input id="password" type={showPassword ? "text" : "password"} placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pl-10 pr-10 text-base" required />
                   <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -130,24 +109,24 @@ const LoginPage = () => {
                     if (error) toast({ title: "Error", description: error.message, variant: "destructive" });else
                     toast({ title: "Check your email", description: "We sent you a password reset link." });
                   }}
-                  className="text-[11px] text-primary hover:underline">
+                  className="text-xs text-primary hover:underline">
                   
                   Forgot password?
                 </button>
               </div>
-              <Button type="submit" className="w-full h-10" disabled={loading}>
+              <Button type="submit" className="h-11 w-full text-[15px] font-semibold" disabled={loading}>
                 {loading ? "Signing in..." : "Sign In"}
               </Button>
             </form>
 
             <div className="relative my-5">
               <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
-              <div className="relative flex justify-center text-[11px] uppercase"><span className="bg-card px-3 text-muted-foreground">or</span></div>
+              <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-3 text-muted-foreground">or</span></div>
             </div>
 
             <Button
               variant="outline"
-              className="w-full h-10"
+              className="h-11 w-full text-[15px] font-semibold"
               disabled={loading}
               onClick={async () => {
                 setLoading(true);

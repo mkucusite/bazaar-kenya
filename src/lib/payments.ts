@@ -9,7 +9,10 @@ export interface InitiatePaymentInput {
   event_id?: string;
   product_id?: string;
   user_id?: string;
-  metadata?: Record<string, unknown>;
+  /** Credits to spend on an ad boost; the server checks the balance. */
+  credits_used?: number;
+  /** Who the event ticket is for. */
+  guest?: { name: string; email?: string };
   campaign?: {
     business_name: string;
     description?: string;
@@ -22,95 +25,32 @@ export interface InitiatePaymentInput {
   };
 }
 
-export const initiatePayment = async (data: InitiatePaymentInput) => {
-  // 1. Try Vercel Serverless Function first (direct on same origin, fast, zero CORS)
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const res = await fetch("/api/initiate-payment", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(data),
-    });
-
-    if (res.status !== 404) {
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok || !result.success) {
-        throw new Error(result.error || `Payment request failed (${res.status})`);
-      }
-      return result;
-    }
-  } catch (apiErr: any) {
-    if (apiErr?.message && !apiErr.message.includes("404")) {
-      throw apiErr;
-    }
-  }
-
-  // 2. Fallback to Supabase Edge Function if /api was not found
-  const { data: result, error } = await supabase.functions.invoke("initiate-payment", {
-    body: data,
-  });
-
-  if (error) {
-    if (error.message === "Edge Function returned a non-2xx status code" && result) {
-      throw new Error(result.error || "Payment request failed");
-    }
-    throw error;
-  }
-  if (result && !result.success) {
-    throw new Error(result.error || "Payment request failed");
-  }
+const call = async (path: string, body?: unknown) => {
+  const token = (await supabase.auth.getSession()).data.session?.access_token;
+  const res = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => null);
+  const result = await res?.json().catch(() => null);
+  if (!res?.ok || !result?.success) throw new Error(result?.error || "Payments are not available right now. Please try again later.");
   return result;
 };
 
-export const verifyPayment = async (transactionId: string) => {
-  // 1. Try Vercel Serverless Function first
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
+/** Sends the M-Pesa prompt. Prices are checked and purchases handed over by the server. */
+export const initiatePayment = (data: InitiatePaymentInput) => call("/api/initiate-payment", data);
 
-    const res = await fetch(`/api/verify-payment?transaction_id=${encodeURIComponent(transactionId)}`, {
-      method: "GET",
-      headers,
-    });
+export const verifyPayment = (transactionId: string) => call(`/api/verify-payment?transaction_id=${encodeURIComponent(transactionId)}`);
 
-    if (res.status !== 404) {
-      const result = await res.json().catch(() => ({}));
-      if (res.ok && result.success) {
-        return result;
-      }
-    }
-  } catch {
-    // Fall back to Supabase
+/** Waits up to three minutes for the buyer to enter their PIN. */
+export const waitForPayment = async (transactionId: string): Promise<"completed" | "failed" | "pending"> => {
+  const end = Date.now() + 180000;
+  while (Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    const status = (await verifyPayment(transactionId).catch(() => null))?.status;
+    if (status === "completed" || status === "failed") return status;
   }
-
-  // 2. Fallback to Supabase Edge Function
-  const { data: result, error } = await supabase.functions.invoke("verify-payment", {
-    body: { transaction_id: transactionId },
-  });
-  if (error) throw error;
-  return result;
+  return "pending";
 };
 
-export const testPalplussConnection = async (apiKey?: string) => {
-  const res = await fetch("/api/palpluss-test", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ apiKey }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success) {
-    throw new Error(data.error || "PalPluss connection test failed");
-  }
-  return data;
-};
-
+export const testPalplussConnection = (apiKey?: string) => call("/api/palpluss-test", { apiKey });

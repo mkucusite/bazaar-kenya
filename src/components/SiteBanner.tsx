@@ -60,7 +60,7 @@ const SiteBanner = ({ position, className = "" }: SiteBannerProps) => {
         className="group relative block overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:border-primary/40 hover:shadow-lg"
       >
         <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 bg-background/85 px-3 py-1.5 backdrop-blur-sm">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
             <Megaphone className="h-3 w-3 text-primary" /> Sponsored
           </span>
           <span className="inline-flex min-w-0 items-center gap-1 text-xs font-semibold text-foreground">

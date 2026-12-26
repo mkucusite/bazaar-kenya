@@ -125,16 +125,16 @@ const MarketPage = () => {
       <Navbar />
       <main className="container-app py-6 md:py-10">
         {/* Storefront header */}
-        <div className="mb-6 rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-primary/5 p-6 md:p-8">
+        <div className="mb-8 border-b border-border/70 pb-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-4 min-w-0">
-              <div className="h-16 w-16 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-md">
+              <div className="h-16 w-16 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center ">
                 <Store className="h-8 w-8" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-2xl md:text-4xl font-heading font-bold text-foreground truncate">{marketName}</h1>
+                <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] truncate">{marketName}</h1>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {ads.length} {ads.length === 1 ? "listing" : "listings"} · Hosted on KenyaAdvert
+                  {ads.length} {ads.length === 1 ? "listing" : "listings"}
                 </p>
               </div>
             </div>
@@ -158,7 +158,7 @@ const MarketPage = () => {
             <TabsList className="flex flex-wrap gap-1 h-auto bg-muted/50 p-1">
               {tabs.map((t) => (
                 <TabsTrigger key={t} value={t} className="text-xs md:text-sm">
-                  {t} <span className="ml-1.5 text-[10px] opacity-70">({adsByCategory.get(t)?.length || 0})</span>
+                  {t} <span className="ml-1.5 text-xs opacity-70">({adsByCategory.get(t)?.length || 0})</span>
                 </TabsTrigger>
               ))}
             </TabsList>

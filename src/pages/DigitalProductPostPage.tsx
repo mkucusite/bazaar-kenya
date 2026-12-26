@@ -84,7 +84,7 @@ const DigitalProductPostForm = () => {
       <main className="container-app max-w-3xl py-8 pb-24">
         <div className="border-b border-border pb-5">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><FileUp className="h-5 w-5" /></span>
-          <h1 className="mt-4 font-heading text-2xl font-bold text-foreground md:text-3xl">Sell a digital product</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mt-4">Sell a digital product</h1>
           <p className="mt-1 text-sm text-muted-foreground">Add the real file details and a matching cover. New products are reviewed before appearing in the store.</p>
         </div>
         <form onSubmit={submit} className="mt-6 space-y-5">

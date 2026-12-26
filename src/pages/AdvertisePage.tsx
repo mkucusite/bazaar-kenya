@@ -6,7 +6,7 @@ import SEOHead from "@/components/SEOHead";
 import PageHeader from "@/components/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { initiatePayment, verifyPayment } from "@/lib/payments";
+import { initiatePayment, waitForPayment } from "@/lib/payments";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,7 +79,6 @@ const AdvertisePage = () => {
   const [compressing, setCompressing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [paying, setPaying] = useState(false);
-  const [pollTimer, setPollTimer] = useState<ReturnType<typeof setInterval> | null>(null);
   const [campaignId, setCampaignId] = useState("");
   const [packages, setPackages] = useState(
     DEFAULT_PACKAGES.map(p => ({ ...p, price: p.defaultPrice, priceLabel: `KSh ${p.defaultPrice.toLocaleString()}/month` }))
@@ -98,9 +97,6 @@ const AdvertisePage = () => {
     });
   }, []);
 
-  useEffect(() => {
-    return () => { if (pollTimer) clearInterval(pollTimer); };
-  }, [pollTimer]);
 
   // Fetch user's own active ads for quick pick
   useEffect(() => {
@@ -247,6 +243,7 @@ const AdvertisePage = () => {
         phone: phone.trim(),
         amount: pkg.price,
         package_type: `banner_${pkg.id}`,
+        banner_id: campId,
         user_id: user.id,
       });
 
@@ -254,47 +251,17 @@ const AdvertisePage = () => {
 
       toast({ title: "M-Pesa prompt sent. Enter your PIN on your phone." });
 
-      // 4. Poll for payment confirmation
-      let attempts = 0;
-      const timer = setInterval(async () => {
-        attempts++;
-        try {
-          const verification = await verifyPayment(result.transaction_id);
-          if (verification?.status === "completed") {
-            clearInterval(timer);
-            // Activate campaign
-            const starts = new Date();
-            const ends = new Date(starts.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
-            await supabase
-              .from("banner_campaigns" as any)
-              .update({
-                status: "active",
-                payment_id: verification.payment_id || null,
-                starts_at: starts.toISOString(),
-                ends_at: ends.toISOString(),
-              } as any)
-              .eq("id", campId);
-            setPaying(false);
-            setStep("success");
-            toast({ title: "Payment confirmed. Your campaign is live!" });
-          } else if (verification?.status === "failed") {
-            clearInterval(timer);
-            await supabase.from("banner_campaigns" as any).update({ status: "payment_failed" } as any).eq("id", campId);
-            setPaying(false);
-            toast({ title: "Payment failed. Please try again.", variant: "destructive" });
-          } else if (attempts >= 20) {
-            clearInterval(timer);
-            setPaying(false);
-            toast({ title: "Payment timeout. Check My Campaigns for status.", variant: "destructive" });
-          }
-        } catch {
-          if (attempts >= 20) {
-            clearInterval(timer);
-            setPaying(false);
-          }
-        }
-      }, 3000);
-      setPollTimer(timer);
+      const status = await waitForPayment(result.transaction_id);
+      setPaying(false);
+      if (status === "completed") {
+        setStep("success");
+        toast({ title: "Payment confirmed. Your banner is live." });
+      } else if (status === "failed") {
+        await supabase.from("banner_campaigns" as any).update({ status: "payment_failed" } as any).eq("id", campId);
+        toast({ title: "Payment failed. You were not charged.", variant: "destructive" });
+      } else {
+        toast({ title: "M-Pesa has not confirmed yet", description: "Your banner goes live by itself once it does. See My campaigns." });
+      }
     } catch (err: any) {
       console.error("Campaign payment error:", err);
       setPaying(false);

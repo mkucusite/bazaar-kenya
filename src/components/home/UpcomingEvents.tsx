@@ -90,7 +90,7 @@ const UpcomingEvents = () => {
     >
       <div className="mb-8 flex items-end justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-3 text-[22px] font-extrabold tracking-tight md:text-[28px]">
+          <h2 className="flex items-center gap-3 text-[22px] font-bold tracking-tight md:text-[28px]">
             Upcoming events
           </h2>
           <p className="mt-2 text-base text-muted-foreground">
@@ -149,10 +149,10 @@ const UpcomingEvents = () => {
                         className="relative h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     )}
-                    <span className="absolute left-2 top-2 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-primary-foreground shadow">
+                    <span className="absolute left-2 top-2 rounded-full bg-primary px-2.5 py-1 text-xs font-bold  text-primary-foreground shadow">
                       <EventCountdown startAt={e.start_at} endAt={e.end_at} compact />
                     </span>
-                    <span className={`absolute right-2 top-2 rounded-full px-2.5 py-1 text-[10px] font-bold shadow ${e.is_paid && e.ticket_price > 0 ? "bg-white/95 text-foreground" : "bg-emerald-500 text-white"}`}>
+                    <span className={`absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-bold shadow ${e.is_paid && e.ticket_price > 0 ? "bg-white/95 text-foreground" : "bg-emerald-500 text-white"}`}>
                       {e.is_paid && e.ticket_price > 0 ? `KSh ${Number(e.ticket_price).toLocaleString()}` : "Free"}
                     </span>
                   </div>

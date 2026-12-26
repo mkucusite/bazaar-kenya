@@ -27,7 +27,7 @@ const PriceRanges = () => {
               <Tag className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <p className="mb-0.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Shop by budget</p>
+              <p className="mb-0.5 text-xs font-bold  text-muted-foreground">Shop by budget</p>
               <h2 className="font-heading text-2xl md:text-3xl text-foreground">Find Your Price</h2>
             </div>
           </div>
@@ -43,7 +43,7 @@ const PriceRanges = () => {
               to={buildHref(r)}
               className={`group relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br ${r.color} p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg`}
             >
-              <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Bracket</p>
+              <p className="mb-1 text-xs font-medium  text-muted-foreground">Bracket</p>
               <p className={`font-heading text-base font-bold ${r.accent}`}>{r.label}</p>
               <ArrowRight className="absolute bottom-3 right-3 h-4 w-4 text-muted-foreground transition-all group-hover:translate-x-1 group-hover:text-primary" />
             </Link>

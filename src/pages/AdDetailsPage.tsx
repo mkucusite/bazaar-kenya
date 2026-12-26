@@ -608,7 +608,7 @@ const AdDetailsPage = () => {
 
   const handleReport = async () => {
     if (!user) {
-      navigate("/login");
+      navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return;
     }
 
@@ -716,7 +716,7 @@ const AdDetailsPage = () => {
             {/* Ad ID badge */}
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-mono text-muted-foreground">
-                <span className="text-sm uppercase tracking-wider opacity-70">Ad ID</span>
+                <span className="text-sm  opacity-70">Ad ID</span>
                 <span className="font-semibold text-foreground">{activeAd.adCode}</span>
               </span>
               {categoryName && (

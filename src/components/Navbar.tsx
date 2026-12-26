@@ -294,14 +294,14 @@ const Navbar = () => {
                     {recentSearches.length > 0 && (
                       <div>
                         <div className="flex items-center justify-between mb-1.5 px-0.5">
-                          <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                             <Clock className="w-3 h-3" /> Recent Searches
                           </span>
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={clearRecentSearches}
-                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                            className="text-xs text-muted-foreground hover:text-foreground"
                           >
                             Clear
                           </button>
@@ -323,7 +323,7 @@ const Navbar = () => {
                       </div>
                     )}
                     <div>
-                      <p className="text-[11px] font-semibold text-muted-foreground mb-1.5 px-0.5 flex items-center gap-1">
+                      <p className="text-xs font-semibold text-muted-foreground mb-1.5 px-0.5 flex items-center gap-1">
                         <TrendingUp className="w-3 h-3 text-primary" /> Popular Searches
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -381,7 +381,7 @@ const Navbar = () => {
               <NotificationBell />
               <Link to={headerAction.href}>
                 <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold rounded-lg text-sm px-3.5 h-10">
-                  <Plus className="w-3.5 h-3.5 mr-0.5" /> {headerAction.label}
+                  <Plus className="w-3.5 h-3.5 mr-0.5" /> {headerAction.label.length > 9 ? "Publish" : headerAction.label}
                 </Button>
               </Link>
             </div>
@@ -437,14 +437,14 @@ const Navbar = () => {
                     {recentSearches.length > 0 && (
                       <div>
                         <div className="flex items-center justify-between mb-1 px-0.5">
-                          <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                             <Clock className="w-2.5 h-2.5" /> Recent
                           </span>
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={clearRecentSearches}
-                            className="text-[10px] text-muted-foreground hover:text-foreground"
+                            className="text-xs text-muted-foreground hover:text-foreground"
                           >
                             Clear
                           </button>
@@ -456,7 +456,7 @@ const Navbar = () => {
                               type="button"
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => handleQuickSearch(term)}
-                              className="rounded-md bg-muted/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                              className="rounded-md bg-muted/60 px-2 py-0.5 text-xs text-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                             >
                               {term}
                             </button>
@@ -465,7 +465,7 @@ const Navbar = () => {
                       </div>
                     )}
                     <div>
-                      <p className="text-[10px] font-semibold text-muted-foreground mb-1 px-0.5 flex items-center gap-1">
+                      <p className="text-xs font-semibold text-muted-foreground mb-1 px-0.5 flex items-center gap-1">
                         <TrendingUp className="w-2.5 h-2.5 text-primary" /> Popular
                       </p>
                       <div className="flex flex-wrap gap-1">
@@ -475,7 +475,7 @@ const Navbar = () => {
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => handleQuickSearch(term)}
-                            className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-[11px] text-foreground hover:border-primary hover:text-primary transition-colors"
+                            className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs text-foreground hover:border-primary hover:text-primary transition-colors"
                           >
                             {term}
                           </button>

@@ -92,7 +92,7 @@ const RichDescriptionEditor = ({ value, onChange, placeholder, className }: Rich
         <button type="button" onClick={insertSpecsTable} className={buttonClass} title="Insert specs table">
           <Table className="h-4 w-4" />
         </button>
-        <span className="ml-auto text-[10px] text-muted-foreground pr-1 hidden sm:inline">Tip: "Label: Value" lines become a table</span>
+        <span className="ml-auto text-xs text-muted-foreground pr-1 hidden sm:inline">Tip: "Label: Value" lines become a table</span>
       </div>
       <textarea
         ref={ref}

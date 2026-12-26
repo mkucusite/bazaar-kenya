@@ -347,7 +347,7 @@ const AdminPage = () => {
         <Button variant="ghost" size="sm" className="h-10 w-full justify-start text-sm" onClick={() => navigate("/")}>
           <Eye className="w-3.5 h-3.5 mr-2" /> View Site
         </Button>
-        <Button variant="ghost" size="sm" className="h-10 w-full justify-start text-sm text-destructive" onClick={async () => { await signOut(); navigate("/login"); }}>
+        <Button variant="ghost" size="sm" className="h-10 w-full justify-start text-sm text-destructive" onClick={async () => { await signOut(); navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); }}>
           <LogOut className="w-3.5 h-3.5 mr-2" /> Logout
         </Button>
       </div>

@@ -49,7 +49,7 @@ const ExploreHub = () => {
                   <Icon className="h-7 w-7 text-primary" strokeWidth={1.6} aria-hidden="true" />
                   <ArrowRight className="h-5 w-5 text-muted-foreground transition-all group-hover:translate-x-1 group-hover:text-primary" aria-hidden="true" />
                 </span>
-                <span className="mt-4 block font-heading text-[17px] font-extrabold leading-tight text-foreground sm:text-xl">{label}</span>
+                <span className="mt-4 block font-heading text-[17px] font-bold leading-tight text-foreground sm:text-xl">{label}</span>
                 <span className="mt-1.5 block text-[13px] leading-snug text-muted-foreground sm:text-[15px]">{line}</span>
               </Link>
             </li>

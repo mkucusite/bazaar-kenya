@@ -31,7 +31,7 @@ const LocationBar = () => {
           <button
             type="button"
             onClick={detect}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground sm:text-xs"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground sm:text-xs"
           >
             <Crosshair className="h-3.5 w-3.5" /> {denied ? "Retry" : "Use my location"}
           </button>
@@ -41,7 +41,7 @@ const LocationBar = () => {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground sm:text-xs"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground sm:text-xs"
           >
             {county ? "Change" : "Pick county"} <ChevronDown className="h-3 w-3" />
           </button>

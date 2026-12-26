@@ -82,7 +82,7 @@ const DynamicPage = () => {
       <Navbar />
       <div className="container-app py-8">
         <div className="max-w-5xl mx-auto">
-          <h1 className="font-heading text-2xl md:text-3xl text-foreground mb-6">{title}</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-6">{title}</h1>
           <div className="space-y-1">{renderContent(content)}</div>
         </div>
       </div>

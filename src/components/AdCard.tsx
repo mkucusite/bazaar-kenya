@@ -103,7 +103,7 @@ const AdCard = ({ ad, variant = "default", layout = "grid" }: AdCardProps) => {
               </button>
             </div>
             <p className="mb-1.5 text-base font-bold text-primary sm:text-lg">{price}</p>
-            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground sm:text-xs">
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:text-xs">
               <span className="flex items-center gap-1 truncate">
                 <MapPin className="h-3 w-3 shrink-0" /> {ad.location}
               </span>

@@ -286,7 +286,7 @@ const CategoryActions = ({ kind, ad, onCall, onWhatsApp }: CategoryActionsProps)
               <Label className="text-xs">{ad.price > 0 ? "Number of Tickets" : "Number of Guests"}</Label>
               <Input type="number" min={1} max={20} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} className="mt-1 h-10" />
               {ad.price > 0 && (
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Total: <span className="font-semibold text-foreground">KSh {(ad.price * quantity).toLocaleString()}</span>
                 </p>
               )}
@@ -325,8 +325,8 @@ const CategoryActions = ({ kind, ad, onCall, onWhatsApp }: CategoryActionsProps)
           </div>
 
           {!user && (
-            <p className="text-[11px] text-muted-foreground text-center">
-              <button onClick={() => navigate("/login")} className="underline">Sign in</button> to track your requests in your dashboard.
+            <p className="text-xs text-muted-foreground text-center">
+              <button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)} className="underline">Sign in</button> to track your requests in your dashboard.
             </p>
           )}
         </div>

@@ -40,9 +40,9 @@ const CreditsPage = () => {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
-        <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-20 text-center">
-          <h1 className="font-heading font-bold text-2xl text-foreground mb-3">Sign in to Buy Credits</h1>
-          <Button onClick={() => navigate("/login")} className="h-9">Sign In</Button>
+        <div className="container-app py-20 text-center">
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-3">Sign in to Buy Credits</h1>
+          <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)} className="h-9">Sign In</Button>
         </div>
         <Footer />
       </div>
@@ -80,11 +80,11 @@ const CreditsPage = () => {
     <div className="min-h-screen bg-background">
       <SEOHead title="Buy Credits — Boost Your Ads on KenyaAdvert" description="Purchase ad credits to boost your listings on KenyaAdvert. Affordable credit bundles via M-Pesa for more visibility across Kenya." canonical="https://www.kenyaadverts.com/credits" ogImage="https://www.kenyaadverts.com/og/og-credits.png" keywords="buy ad credits Kenya, boost ads KenyaAdvert, KenyaAdvert credits, M-Pesa payment credits, promote listing Kenya, ad visibility boost, affordable ad credits, premium ad credits, classifieds credits Kenya, increase views ad, top listing Kenya, featured ad Kenya, sell faster credits, M-Pesa buy credits" />
       <Navbar />
-      <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-8">
+      <div className="container-app py-8">
         <div className="max-w-3xl mx-auto">
           {/* Header */}
           <div className="mb-8">
-            <h1 className="font-heading font-bold text-2xl text-foreground mb-1">Credit Bundles</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-1">Credit Bundles</h1>
             <p className="text-muted-foreground text-sm">Purchase credits to boost your ads and get more visibility.</p>
           </div>
 
@@ -92,7 +92,7 @@ const CreditsPage = () => {
           {balance !== null && (
             <div className="flex items-center justify-between bg-card border border-border/60 rounded-xl p-4 mb-8">
               <div>
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Your Balance</p>
+                <p className="text-xs text-muted-foreground font-medium ">Your Balance</p>
                 <p className="text-3xl font-bold text-primary">{balance} <span className="text-sm font-normal text-muted-foreground">credits</span></p>
               </div>
               <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
@@ -155,13 +155,13 @@ const CreditsPage = () => {
                 }`}
               >
                 {b.popular && (
-                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-primary text-primary-foreground text-[9px] font-bold rounded-full uppercase whitespace-nowrap">
+                  <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-primary text-primary-foreground text-xs font-bold rounded-full uppercase whitespace-nowrap">
                     Popular
                   </span>
                 )}
                 <p className="text-xs font-medium text-muted-foreground mb-1">{b.label}</p>
                 <p className="text-2xl font-bold text-foreground">{b.credits}</p>
-                <p className="text-[11px] text-muted-foreground">credits</p>
+                <p className="text-xs text-muted-foreground">credits</p>
                 <div className="mt-3 pt-3 border-t border-border/40">
                   <p className="text-sm font-semibold text-primary">KSh {b.price}</p>
                 </div>

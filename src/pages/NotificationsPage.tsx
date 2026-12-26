@@ -24,7 +24,7 @@ const NotificationsPage = () => {
     fetchNotifs();
   }, [user]);
 
-  if (!user) { navigate("/login"); return null; }
+  if (!user) { navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); return null; }
 
   const markAllRead = async () => {
     await supabase.from("notifications").update({ is_read: true } as any).eq("user_id", user.id).eq("is_read", false);
@@ -44,10 +44,10 @@ const NotificationsPage = () => {
     <div className="min-h-screen bg-background">
       <SEOHead title="Notifications — KenyaAdvert" description="View your latest notifications on KenyaAdvert." canonical="https://www.kenyaadverts.com/notifications" />
       <Navbar />
-      <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-8">
+      <div className="container-app py-8">
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center justify-between mb-6">
-            <h1 className="font-heading font-bold text-xl text-foreground">Notifications</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">Notifications</h1>
             <Button variant="outline" size="sm" onClick={markAllRead} className="h-8 text-xs"><Check className="w-3.5 h-3.5 mr-1" /> Mark all read</Button>
           </div>
           {loading ? (
@@ -66,7 +66,7 @@ const NotificationsPage = () => {
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm text-foreground ${n.is_read ? "font-normal" : "font-semibold"}`}>{n.title}</p>
                       {n.body && <p className="text-xs text-muted-foreground mt-1">{n.body}</p>}
-                      <p className="text-[11px] text-muted-foreground mt-1">{new Date(n.created_at).toLocaleDateString()}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{new Date(n.created_at).toLocaleDateString()}</p>
                     </div>
                   </div>
                 </div>

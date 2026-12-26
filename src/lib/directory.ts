@@ -84,7 +84,7 @@ export const DIRECTORY_KINDS: Record<string, KindConfig> = {
     path: "/doctors",
     label: "Doctors Directory",
     singular: "Doctor",
-    tagline: "Find trusted doctors, specialists, dentists and clinics across all 47 counties.",
+    tagline: "Doctors, specialists, dentists and clinics across all 47 counties.",
     seoTitle: "Doctors Directory Kenya — Find Specialists Near You",
     seoDescription:
       "Browse verified doctors and specialists in Kenya by county, hospital and specialty. Cardiologists, gynaecologists, surgeons, dentists, paediatricians and more.",
@@ -144,7 +144,7 @@ export const DIRECTORY_KINDS: Record<string, KindConfig> = {
     path: "/wellness",
     label: "Wellness, Spa & Booking",
     singular: "Wellness listing",
-    tagline: "Massage therapists, spas, salons, wellness studios and hotel bookings — verified and bookable.",
+    tagline: "Massage therapists, spas, salons, wellness studios and hotel bookings.",
     seoTitle: "Massage, Spa & Hotel Booking in Kenya — Wellness Directory",
     seoDescription:
       "Book massage therapy, spa treatments, wellness studios and hotel stays in Kenya. Compare services, prices and locations, then call or WhatsApp directly.",
@@ -174,7 +174,7 @@ export const DIRECTORY_KINDS: Record<string, KindConfig> = {
     path: "/jobs",
     label: "Jobs in Kenya",
     singular: "Job",
-    tagline: "Real vacancies posted by real employers. Free to post, free to apply.",
+    tagline: "Free to post, free to apply.",
     seoTitle: "Jobs in Kenya 2026 — Latest Vacancies & Careers",
     seoDescription:
       "Latest jobs in Kenya updated daily. Browse vacancies by sector, county and qualification, then apply directly to the employer. Free job posting for employers.",
@@ -239,7 +239,7 @@ const EXTRA_KINDS: Record<string, KindConfig> = {
     path: "/vehicles",
     label: "Vehicles & Car Hire",
     singular: "Vehicle",
-    tagline: "Car hire, chauffeur services, tour vans, lorries and boda services — verified operators.",
+    tagline: "Car hire, chauffeur services, tour vans, lorries and boda services.",
     seoTitle: "Car Hire in Kenya — Self Drive, Chauffeur & Tour Vans",
     seoDescription:
       "Hire cars, 4x4s, tour vans, lorries and buses in Kenya. Compare daily rates, self drive and chauffeur options, then call or WhatsApp the operator directly.",

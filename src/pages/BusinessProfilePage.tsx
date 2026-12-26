@@ -75,7 +75,7 @@ const ProfileView = ({
             </div>
             <div className="flex-1 min-w-0 pb-1">
               <div className="flex items-center gap-2">
-                <h1 className="font-heading font-bold text-lg text-foreground truncate">
+                <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] truncate">
                   {profile.business_name}
                 </h1>
                 {profile.is_verified && (
@@ -348,7 +348,7 @@ const BusinessProfilePage = () => {
 
   // Redirect to login if not public view and not logged in
   if (!authLoading && !user && !isPublicView) {
-    navigate("/login");
+    navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     return null;
   }
 
@@ -369,9 +369,9 @@ const BusinessProfilePage = () => {
     <div className="min-h-screen bg-background">
       <SEOHead title={seoTitle} description={seoDescription} canonical={seoCanonical} ogImage={profile?.logo_url || "https://www.kenyaadverts.com/og-image.png"} keywords="business profile KenyaAdvert, verified seller Kenya, KenyaAdvert business page, seller verification, trusted business Kenya, business listing Kenya, company profile classifieds, professional seller, build trust online Kenya, business branding Kenya" />
       <Navbar />
-      <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-8">
+      <div className="container-app py-8">
         <div className="max-w-3xl mx-auto">
-          <h1 className="font-heading font-bold text-xl text-foreground mb-6">Business Profile</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-6">Business Profile</h1>
 
           {loading ? (
             <div className="flex justify-center py-20">

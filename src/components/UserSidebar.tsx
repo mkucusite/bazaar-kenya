@@ -159,7 +159,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
                     <p className="font-semibold text-sm text-foreground truncate">
                       {user.user_metadata?.full_name || "User"}
                     </p>
-                    <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                   </div>
                 </div> :
 
@@ -169,7 +169,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
                   </div>
                   <div>
                     <p className="font-semibold text-sm text-foreground">Guest</p>
-                    <p className="text-[11px] text-muted-foreground">Sign in for full access</p>
+                    <p className="text-xs text-muted-foreground">Sign in for full access</p>
                   </div>
                 </div>
             }
@@ -263,16 +263,16 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
 
               {/* Filler promo card – fills empty space on tall screens */}
               <div className="mt-6 mx-1 rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-primary/5 to-accent/10 p-4">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-primary mb-1">Boost your reach</p>
+                <p className="text-xs font-bold  text-primary mb-1">Boost your reach</p>
                 <h4 className="text-sm font-bold text-foreground leading-tight">Place your banner across KenyaAdvert</h4>
-                <p className="mt-1 text-[11px] text-muted-foreground leading-snug">On the homepage and beside search results.</p>
+                <p className="mt-1 text-xs text-muted-foreground leading-snug">On the homepage and beside search results.</p>
                 <Link to="/advertise" onClick={onClose} className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-primary px-3 py-2 text-[12px] font-semibold text-primary-foreground hover:bg-primary/90 transition">
                   <Megaphone className="w-3.5 h-3.5 mr-1.5" /> Advertise with us
                 </Link>
               </div>
 
               <div className="mt-3 mx-1 rounded-xl border border-border bg-muted/40 p-3 text-center">
-                <p className="text-[11px] text-muted-foreground">Need help?</p>
+                <p className="text-xs text-muted-foreground">Need help?</p>
                 <Link to="/faqs" onClick={onClose} className="mt-1 inline-block text-[12px] font-semibold text-primary hover:underline">Visit our help centre →</Link>
               </div>
             </nav>

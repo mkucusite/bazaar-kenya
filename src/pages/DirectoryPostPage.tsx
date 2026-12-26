@@ -165,7 +165,7 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
       />
       <Navbar />
       <main className="container-app max-w-3xl py-8 pb-24">
-        <h1 className="font-heading text-2xl font-bold text-foreground md:text-3xl">{config.ctaPost}</h1>
+        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">{config.ctaPost}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Free and live instantly. It is saved to your account so you can edit, add photos and get enquiries later.
         </p>

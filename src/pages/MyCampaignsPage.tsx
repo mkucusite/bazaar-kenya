@@ -254,7 +254,7 @@ const MyCampaignsPage = () => {
         <div className="min-h-screen flex items-center justify-center bg-background">
           <div className="text-center space-y-4">
             <p className="text-muted-foreground">Please sign in to view your campaigns.</p>
-            <Button onClick={() => navigate("/login")}>Sign In</Button>
+            <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)}>Sign In</Button>
           </div>
         </div>
         <Footer />
@@ -269,7 +269,7 @@ const MyCampaignsPage = () => {
       <main className="min-h-screen bg-background py-6 md:py-10">
         <div className="container-app max-w-4xl">
           <div className="flex items-center justify-between mb-6">
-            <h1 className="text-2xl font-heading font-bold text-foreground">My Campaigns</h1>
+            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">My Campaigns</h1>
             <Button onClick={() => navigate("/advertise")} className="gap-2">
               <PlusCircle className="w-4 h-4" /> New Campaign
             </Button>
@@ -299,7 +299,7 @@ const MyCampaignsPage = () => {
                         <h3 className="font-semibold text-foreground">{c.business_name}</h3>
                         <p className="text-xs text-muted-foreground">{pkgNames[c.package_type] || c.package_type}</p>
                       </div>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${statusStyles[c.status] || "bg-muted text-muted-foreground"}`}>
+                      <span className={`px-2 py-0.5 rounded text-xs font-semibold uppercase ${statusStyles[c.status] || "bg-muted text-muted-foreground"}`}>
                         {c.status.replace(/_/g, " ")}
                       </span>
                     </div>
@@ -308,19 +308,19 @@ const MyCampaignsPage = () => {
                       <div className="bg-muted/50 rounded-lg p-3 text-center">
                         <Eye className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
                         <p className="text-lg font-bold text-foreground">{c.impressions.toLocaleString()}</p>
-                        <p className="text-[10px] text-muted-foreground">Impressions</p>
+                        <p className="text-xs text-muted-foreground">Impressions</p>
                       </div>
                       <div className="bg-muted/50 rounded-lg p-3 text-center">
                         <MousePointerClick className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
                         <p className="text-lg font-bold text-foreground">{c.clicks.toLocaleString()}</p>
-                        <p className="text-[10px] text-muted-foreground">Clicks</p>
+                        <p className="text-xs text-muted-foreground">Clicks</p>
                       </div>
                       <div className="bg-muted/50 rounded-lg p-3 text-center">
                         <Calendar className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
                         <p className="text-xs font-medium text-foreground mt-1">
                           {c.ends_at ? new Date(c.ends_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" }) : "N/A"}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">Expires</p>
+                        <p className="text-xs text-muted-foreground">Expires</p>
                       </div>
                     </div>
 
@@ -335,13 +335,13 @@ const MyCampaignsPage = () => {
                     </a>
 
                     {c.starts_at && (
-                      <p className="text-[10px] text-muted-foreground mt-2">
+                      <p className="text-xs text-muted-foreground mt-2">
                         Running: {new Date(c.starts_at).toLocaleDateString("en-KE")} — {c.ends_at ? new Date(c.ends_at).toLocaleDateString("en-KE") : "Ongoing"}
                       </p>
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground">Placement: {positionNames[c.position] || c.position}</span>
+                      <span className="text-xs text-muted-foreground">Placement: {positionNames[c.position] || c.position}</span>
                       <div className="ml-auto flex items-center gap-2">
                         <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => openEditDialog(c)}>
                           <PenLine className="w-3.5 h-3.5" /> Edit

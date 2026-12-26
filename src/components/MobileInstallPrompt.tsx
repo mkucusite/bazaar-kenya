@@ -56,7 +56,7 @@ export const MobileInstallPrompt = () => {
             <p className="text-xs font-bold text-foreground leading-tight">
               Install KenyaAdvert App
             </p>
-            <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
+            <p className="text-xs text-muted-foreground leading-tight mt-0.5">
               Browse faster & save mobile data across all 47 counties.
             </p>
           </div>

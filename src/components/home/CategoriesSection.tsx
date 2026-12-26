@@ -57,7 +57,7 @@ const CategoriesSection = () => {
                     onMouseEnter={() => handleMouseEnter(cat.name)}
                     onMouseLeave={handleMouseLeave}
                   >
-                    <p className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{cat.name}</p>
+                    <p className="px-3 py-1.5 text-xs font-semibold text-muted-foreground ">{cat.name}</p>
                     {cat.subcategories.map((sub) => (
                       <Link
                         key={sub}

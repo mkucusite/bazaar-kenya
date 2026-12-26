@@ -17,7 +17,7 @@ const FavouritesPage = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { navigate("/login"); return; }
+    if (!user) { navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
     const fetchFavs = async () => {
       const { data } = await supabase.from("favourites").select("*, ads(*)").eq("user_id", user.id);
       setFavourites(data || []);
@@ -42,9 +42,9 @@ const FavouritesPage = () => {
     <div className="min-h-screen bg-background">
       <SEOHead title="My Favourites — Saved Ads" description="View your saved favourite ads on KenyaAdvert." canonical="https://www.kenyaadverts.com/favourites" />
       <Navbar />
-      <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-8">
+      <div className="container-app py-8">
         <div className="max-w-4xl mx-auto">
-          <h1 className="font-heading font-bold text-xl text-foreground mb-6">My Favourites</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-6">My Favourites</h1>
           {loading ? (
             <div className="flex justify-center py-20"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
           ) : favourites.length === 0 ? (
@@ -67,11 +67,11 @@ const FavouritesPage = () => {
                   <div className="p-3">
                     <h3 className="font-medium text-sm text-foreground truncate">{fav.ads.title}</h3>
                     <p className="text-primary font-bold text-sm">KSh {Number(fav.ads.price).toLocaleString()}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{fav.ads.town ? `${fav.ads.town}, ` : ""}{fav.ads.county}</p>
+                    <p className="text-xs text-muted-foreground truncate">{fav.ads.town ? `${fav.ads.town}, ` : ""}{fav.ads.county}</p>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full mt-2 text-[11px] text-destructive h-7"
+                      className="w-full mt-2 text-xs text-destructive h-7"
                       onClick={(e) => removeFav(e, fav.id)}
                     >
                       <Trash2 className="w-3 h-3 mr-1" /> Remove

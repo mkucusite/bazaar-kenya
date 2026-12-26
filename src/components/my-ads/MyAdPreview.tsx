@@ -70,12 +70,12 @@ const MyAdPreview = ({ ad, onViewLive, onShareCopy, onShareWhatsapp, onShareTwit
           <div className="bg-muted/60 rounded-xl p-3 text-center">
             <Eye className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
             <p className="text-lg font-bold text-foreground">{ad.views_count || 0}</p>
-            <p className="text-[11px] text-muted-foreground">Views</p>
+            <p className="text-xs text-muted-foreground">Views</p>
           </div>
           <div className="bg-muted/60 rounded-xl p-3 text-center">
             <Phone className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
             <p className="text-lg font-bold text-foreground">{ad.contacts_count || 0}</p>
-            <p className="text-[11px] text-muted-foreground">Contacts</p>
+            <p className="text-xs text-muted-foreground">Contacts</p>
           </div>
         </div>
 

@@ -31,7 +31,7 @@ const AlertsPage = () => {
     fetchAlerts();
   }, [user]);
 
-  if (!user) { navigate("/login"); return null; }
+  if (!user) { navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); return null; }
 
   const createAlert = async () => {
     if (!keyword.trim()) return;
@@ -48,9 +48,9 @@ const AlertsPage = () => {
     <div className="min-h-screen bg-background">
       <SEOHead title="Manage Alerts — Get Notified" description="Set up keyword alerts on KenyaAdvert. Get notified when new ads matching your interests are posted across all 47 counties." canonical="https://www.kenyaadverts.com/alerts" keywords="ad alerts Kenya, notifications KenyaAdvert, keyword alerts classifieds, new listing alerts, price alerts Kenya, deal notifications, saved searches Kenya" />
       <Navbar />
-      <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-8">
+      <div className="container-app py-8">
         <div className="max-w-2xl mx-auto">
-          <h1 className="font-heading font-bold text-xl text-foreground mb-6">Manage Alerts</h1>
+          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-6">Manage Alerts</h1>
           <div className="bg-card rounded-xl border border-border/60 p-5 mb-8">
             <h3 className="font-heading font-semibold text-sm text-foreground mb-4">Create New Alert</h3>
             <div className="space-y-3">
@@ -91,7 +91,7 @@ const AlertsPage = () => {
                     </div>
                     <div>
                       <p className="font-medium text-sm text-foreground">{alert.keyword}</p>
-                      <p className="text-[11px] text-muted-foreground">{[alert.category, alert.county].filter(Boolean).join(" · ") || "All categories & counties"}</p>
+                      <p className="text-xs text-muted-foreground">{[alert.category, alert.county].filter(Boolean).join(" · ") || "All categories & counties"}</p>
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => deleteAlert(alert.id)} className="text-destructive h-8 w-8 p-0"><Trash2 className="w-4 h-4" /></Button>

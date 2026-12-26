@@ -124,7 +124,7 @@ const CreateEventPage = () => {
       />
       <Navbar />
       <main className="container-app max-w-2xl py-6 md:py-10">
-        <h1 className="mb-1 text-3xl font-bold">Create Event</h1>
+        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-1">Create Event</h1>
         <p className="mb-6 text-sm text-muted-foreground">
           Beautifully simple event pages. Share, RSVP, and collect M-Pesa tickets.
         </p>

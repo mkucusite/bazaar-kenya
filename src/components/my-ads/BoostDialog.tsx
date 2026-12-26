@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Crown, Loader2, Coins, Phone, Sparkles, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
-import { initiatePayment, verifyPayment } from "@/lib/payments";
+import { initiatePayment, waitForPayment } from "@/lib/payments";
 import type { ManagedAd } from "./types";
 import { useSiteConfig, getPrice } from "@/hooks/use-site-config";
 
@@ -47,17 +47,6 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
   const [phone, setPhone] = useState("");
   const [payState, setPayState] = useState<PayState>("idle");
   const [selectedTier, setSelectedTier] = useState<"bump" | "silver" | "gold">(tier);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const clearPoll = () => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-  };
-
-  // Always clear poll on unmount
-  useEffect(() => () => clearPoll(), []);
 
   const boostBumpPrice = getPrice(siteConfig, "boost_bump_price", 49);
   const boostSilverPrice = getPrice(siteConfig, "boost_silver_price", 299);
@@ -73,7 +62,6 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
 
   useEffect(() => {
     if (!open) {
-      clearPoll();
       setPayState("idle");
       setUseCredits(false);
       return;
@@ -102,55 +90,7 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
   const handleBoost = async () => {
     if (!ad || !user) return;
 
-    // Deduct credits first if applicable
-    if (useCredits && discount > 0) {
-      const { error: creditError } = await supabase
-        .from("credits")
-        .update({ balance: creditsBalance - discount, updated_at: new Date().toISOString() })
-        .eq("user_id", user.id);
-      if (creditError) {
-        toast({ title: "Failed to deduct credits", variant: "destructive" });
-        return;
-      }
-      setCreditsBalance((prev) => prev - discount);
-    }
-
-    // If fully covered by credits, upgrade directly
-    if (finalPrice <= 0) {
-      setPayState("paying");
-      const boostDays = selectedTier === "gold" ? 14 : selectedTier === "silver" ? 7 : 1;
-      const expiresAt = new Date(Date.now() + boostDays * 24 * 60 * 60 * 1000).toISOString();
-      const updateData: Record<string, any> = {
-        expires_at: expiresAt,
-        updated_at: new Date().toISOString(),
-      };
-      if (selectedTier === "gold" || selectedTier === "silver") {
-        updateData.badge = selectedTier;
-      }
-      const { data, error } = await supabase
-        .from("ads")
-        .update(updateData)
-        .eq("id", ad.id)
-        .select()
-        .single();
-
-      if (error) {
-        toast({ title: "Upgrade failed", description: error.message, variant: "destructive" });
-        setPayState("idle");
-        return;
-      }
-
-      setPayState("success");
-      toast({ title: `Ad boosted to ${meta.label}!` });
-      setTimeout(() => {
-        onBoosted(data as ManagedAd);
-        onOpenChange(false);
-      }, 1200);
-      return;
-    }
-
-    // M-Pesa payment required
-    if (!phone || phone.trim().length < 9) {
+    if (finalPrice > 0 && phone.trim().length < 9) {
       toast({ title: "Enter a valid M-Pesa phone number", variant: "destructive" });
       return;
     }
@@ -159,8 +99,9 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
 
     try {
       const result = await initiatePayment({
-        phone: phone.trim(),
+        phone: phone.trim() || "0700000000",
         amount: finalPrice,
+        credits_used: discount,
         package_type: selectedTier,
         ad_id: ad.id,
         user_id: user.id,
@@ -170,51 +111,26 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
         throw new Error(result?.error || "Payment initiation failed");
       }
 
-      toast({ title: "STK Push sent!", description: "Check your phone and enter your M-Pesa PIN." });
-      setPayState("polling");
-
-      // Poll for payment status
-      const txId = result.transaction_id;
-      let attempts = 0;
-      const maxAttempts = 30;
-
-      clearPoll();
-      pollRef.current = setInterval(async () => {
-        attempts++;
-        try {
-          const verification = await verifyPayment(txId);
-          if (verification?.status === "completed") {
-            clearPoll();
-            setPayState("success");
-            toast({ title: `Ad boosted to ${meta.label}!`, description: "Payment confirmed." });
-
-            // Refresh ad data
-            const { data: updatedAd } = await supabase
-              .from("ads")
-              .select("*")
-              .eq("id", ad.id)
-              .single();
-
-            setTimeout(() => {
-              if (updatedAd) onBoosted(updatedAd as ManagedAd);
-              onOpenChange(false);
-            }, 1500);
-          } else if (verification?.status === "failed") {
-            clearPoll();
-            setPayState("failed");
-            toast({ title: "Payment failed", description: "The M-Pesa transaction was not completed.", variant: "destructive" });
-          } else if (attempts >= maxAttempts) {
-            clearPoll();
-            setPayState("failed");
-            toast({ title: "Payment timeout", description: "We didn't receive confirmation. Check your M-Pesa and try again.", variant: "destructive" });
-          }
-        } catch {
-          if (attempts >= maxAttempts) {
-            clearPoll();
-            setPayState("failed");
-          }
+      if (result.status !== "completed") {
+        toast({ title: "Check your phone", description: "Enter your M-Pesa PIN to finish." });
+        setPayState("polling");
+        const status = await waitForPayment(result.transaction_id);
+        if (status !== "completed") {
+          setPayState("failed");
+          toast({
+            title: status === "failed" ? "Payment failed" : "Still waiting for M-Pesa",
+            description: status === "failed" ? "You were not charged." : "If you paid, the boost starts by itself once M-Pesa confirms.",
+            variant: "destructive",
+          });
+          return;
         }
-      }, 5000);
+      }
+
+      setPayState("success");
+      toast({ title: `${meta.label} is on` });
+      const { data: updatedAd } = await supabase.from("ads").select("*").eq("id", ad.id).single();
+      if (updatedAd) onBoosted(updatedAd as ManagedAd);
+      onOpenChange(false);
     } catch (err: any) {
       setPayState("failed");
       toast({ title: "Payment error", description: err?.message || "Something went wrong", variant: "destructive" });
@@ -225,7 +141,7 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
 
   return (
     <Sheet open={open} onOpenChange={(v) => {
-      if (!v) clearPoll();
+      
       onOpenChange(v);
     }}>
       <SheetContent side="bottom" className="rounded-t-3xl max-h-[90vh] overflow-y-auto pb-8 px-4">
@@ -276,7 +192,7 @@ const BoostDialog = ({ open, ad, tier, onOpenChange, onBoosted }: BoostDialogPro
                 <p className="text-base font-bold text-primary">KSh {tcPrice}</p>
                 <ul className="mt-2 space-y-1">
                   {tc.perks.map((p) => (
-                    <li key={p} className="text-[11px] text-muted-foreground flex items-center gap-1 leading-tight">
+                    <li key={p} className="text-xs text-muted-foreground flex items-center gap-1 leading-tight">
                       <Sparkles className="w-2.5 h-2.5 text-primary/60 flex-shrink-0" /> {p}
                     </li>
                   ))}

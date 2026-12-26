@@ -51,7 +51,7 @@ const MobileBottomNav = () => {
               to={to}
               end={exact}
               className={({ isActive }) =>
-                `relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors ${
+                `relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium transition-colors ${
                   primary
                     ? "text-primary"
                     : isActive
