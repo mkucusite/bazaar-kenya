@@ -12,8 +12,7 @@ export const useHomeAds = (sort: HomeAdSort = "latest", prefer?: string | null, 
       let query = supabase
         .from("ads")
         .select("id,slug,title,price,county,town,images,badge,condition,phone,whatsapp,created_at,categories(name)")
-        .eq("status", "active")
-        .gt("price", 0);
+        .eq("status", "active");
       if (county) query = query.eq("county", county);
       if (sort === "premium") query = query.in("badge", ["gold", "silver"]);
       if (sort === "trending") query = query.order("views_count", { ascending: false });

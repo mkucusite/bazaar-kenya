@@ -11,7 +11,7 @@ interface Props {
 const SectionHeading = ({ title, note, to, linkLabel = "See all" }: Props) => (
   <div className="mb-5 flex items-end justify-between gap-4 md:mb-6">
     <div className="min-w-0">
-      <h2 className="font-heading text-[22px] font-extrabold leading-tight tracking-tight [word-spacing:0.06em] text-foreground md:text-[28px]">
+      <h2 className="font-heading text-[22px] font-bold leading-tight tracking-tight text-foreground md:text-[32px]">
         {title}
       </h2>
       {note && <p className="mt-1 text-sm text-muted-foreground md:text-base">{note}</p>}

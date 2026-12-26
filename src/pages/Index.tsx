@@ -3,24 +3,20 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
 import SiteBanner from "@/components/SiteBanner";
-import ExploreHub from "@/components/home/ExploreHub";
 import HeroSection from "@/components/home/HeroSection";
+import Marketplace from "@/components/home/Marketplace";
 
 // Everything below the first screen loads on demand.
-const NearYou = lazy(() => import("@/components/home/NearYou"));
-const HotDeals = lazy(() => import("@/components/home/HotDeals"));
 const ServicesShowcase = lazy(() => import("@/components/home/ServicesShowcase"));
-const PoliticiansSpotlight = lazy(() => import("@/components/home/PoliticiansSpotlight"));
-const DigitalProductsRail = lazy(() => import("@/components/home/DigitalProductsRail"));
 const BookSomething = lazy(() => import("@/components/home/BookSomething"));
+const PoliticiansSpotlight = lazy(() => import("@/components/home/PoliticiansSpotlight"));
+const MoreToDo = lazy(() => import("@/components/home/MoreToDo"));
+const DigitalProductsRail = lazy(() => import("@/components/home/DigitalProductsRail"));
 const UpcomingEvents = lazy(() => import("@/components/home/UpcomingEvents"));
-const CategoriesSection = lazy(() => import("@/components/home/CategoriesSection"));
-const LatestAds = lazy(() => import("@/components/home/LatestAds"));
 const LatestBanners = lazy(() => import("@/components/home/LatestBanners"));
 const LatestBlogPosts = lazy(() => import("@/components/home/LatestBlogPosts"));
-const RecentlyViewed = lazy(() => import("@/components/home/RecentlyViewed"));
-const PopularLocations = lazy(() => import("@/components/home/PopularLocations"));
 const GrowBanner = lazy(() => import("@/components/home/GrowBanner"));
+const PopularLocations = lazy(() => import("@/components/home/PopularLocations"));
 
 const Index = () => {
   return (
@@ -35,23 +31,20 @@ const Index = () => {
       <Navbar />
       <main>
         <HeroSection />
-        <ExploreHub />
+        <Marketplace />
 
+        {/* Book, Digital and Events show themselves only once there is something real in them. */}
         <Suspense fallback={<div className="h-screen" />}>
-          <ServicesShowcase />
-          <NearYou />
-          <HotDeals />
           <SiteBanner position="homepage_top" className="container-app mb-9" />
+          <ServicesShowcase />
           <BookSomething />
           <PoliticiansSpotlight />
+          <MoreToDo />
           <DigitalProductsRail />
           <UpcomingEvents />
-          <LatestAds />
-          <CategoriesSection />
-          <RecentlyViewed />
           <LatestBanners />
-          <LatestBlogPosts />
           <GrowBanner />
+          <LatestBlogPosts />
           <PopularLocations />
         </Suspense>
       </main>

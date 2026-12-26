@@ -1,14 +1,13 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
 import { VitePWA } from "vite-plugin-pwa";
 
-const supabaseUrl = process.env.VITE_SUPABASE_URL ?? "https://ygwtyyitntauqdghykuf.supabase.co";
-const supabasePublishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlnd3R5eWl0bnRhdXFkZ2h5a3VmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNjcyODgsImV4cCI6MjEwNDY0MzI4OH0.uWY1fvA9khbEXtSfPU4ulUXu09IaJL9SYKgal-X_hNc";
-const supabaseProjectId = process.env.VITE_SUPABASE_PROJECT_ID ?? "ygwtyyitntauqdghykuf";
-
-export default defineConfig(({ mode }) => ({
+// The database is chosen in one place: the VITE_SUPABASE_* settings (.env, .env.local or the host's own).
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  return {
   server: {
     host: "::",
     port: 8080,
@@ -20,9 +19,9 @@ export default defineConfig(({ mode }) => ({
     sourcemap: false,
   },
   define: {
-    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl),
-    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(supabasePublishableKey),
-    "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(supabaseProjectId),
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(env.VITE_SUPABASE_URL),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(env.VITE_SUPABASE_PUBLISHABLE_KEY),
+    "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(env.VITE_SUPABASE_PROJECT_ID),
   },
   plugins: [
     react(),
@@ -66,7 +65,7 @@ export default defineConfig(({ mode }) => ({
         navigateFallbackDenylist: [/^\/~oauth/, /^\/share\//, /\.(xml|txt)$/],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/ygwtyyitntauqdghykuf\.supabase\.co\/rest\/v1\/.*/i,
+            urlPattern: /^https:\/\/[a-z0-9]+\.supabase\.co\/rest\/v1\/.*/i,
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "api-cache",
@@ -74,7 +73,7 @@ export default defineConfig(({ mode }) => ({
             },
           },
           {
-            urlPattern: /^https:\/\/ygwtyyitntauqdghykuf\.supabase\.co\/storage\/.*/i,
+            urlPattern: /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/.*/i,
             handler: "CacheFirst",
             options: {
               cacheName: "image-cache",
@@ -101,4 +100,5 @@ export default defineConfig(({ mode }) => ({
     },
     dedupe: ["react", "react-dom"],
   },
-}));
+};
+});

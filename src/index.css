@@ -115,6 +115,7 @@
   
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
+    word-spacing: 0.08em;
     @apply font-bold tracking-tight;
   }
 }
@@ -122,7 +123,7 @@
 @layer components {
   .container-app {
     @apply mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 2xl:px-16;
-    max-width: min(1800px, 97vw);
+    max-width: 1400px;
   }
   
   .section-padding {

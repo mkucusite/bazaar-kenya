@@ -5,19 +5,10 @@ import { useLocationPref } from "@/contexts/LocationContext";
 import { CATEGORIES, KENYA_COUNTIES } from "@/data/mockData";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdPath } from "@/lib/ad-links";
-import { cleanTitle, distinctAds, type HomeAdRow } from "@/lib/distinct-ads";
+import { cleanTitle, distinctAds, priceLabel, type HomeAdRow } from "@/lib/distinct-ads";
 
-/** "I want to…" shortcuts — the site is far more than classifieds. */
-const INTENTS = [
-  { label: "Buy something", to: "/search" },
-  { label: "Book a massage or spa", to: "/wellness" },
-  { label: "Find a hotel", to: "/hotels" },
-  { label: "Hire a fundi", to: "/artisans" },
-  { label: "Hire a car", to: "/vehicles" },
-  { label: "Get a job", to: "/jobs" },
-  { label: "See a doctor", to: "/doctors" },
-  { label: "Follow 2027 politics", to: "/politicians" },
-];
+/** Nairobi skyline. Used here only, so it never repeats on the page. */
+const HERO = "https://images.unsplash.com/photo-1611348524140-53c9a25263d6?auto=format&fit=crop&q=70";
 
 const selectClass = "h-full w-full min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-6 text-[15px] text-foreground focus:outline-none";
 
@@ -62,17 +53,29 @@ const HeroSection = () => {
   };
 
   return (
-    <section className="hero-wash">
-      <div className="container-app pb-8 pt-9 text-center md:pb-10 md:pt-14">
-        <h1 className="text-balance font-heading text-[36px] font-extrabold leading-[1.06] tracking-tight text-foreground [word-spacing:0.06em] sm:text-5xl lg:text-[60px]">
-          Your gateway to <span className="text-primary">everything</span> in Kenya
+    <section className="md:container-app md:pt-5">
+      <div className="relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden bg-brand-deep px-4 pb-20 pt-16 sm:px-6 md:min-h-[430px] md:rounded-[28px] md:px-12 md:pb-24 lg:px-16">
+        <img
+          src={`${HERO}&w=1600&h=700`}
+          srcSet={`${HERO}&w=800&h=620 800w, ${HERO}&w=1600&h=700 1600w, ${HERO}&w=2400&h=1050 2400w`}
+          sizes="(min-width: 1400px) 1304px, 100vw"
+          alt=""
+          // @ts-expect-error fetchpriority is a valid HTML attribute
+          fetchpriority="high"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_40%]"
+        />
+        <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/10 md:bg-gradient-to-r md:from-black/80 md:via-black/45 md:to-transparent" />
+        <h1 className="max-w-[13ch] text-balance font-heading text-[40px] font-bold leading-[1.04] tracking-tight text-white sm:text-5xl lg:text-[64px]">
+          Your gateway to everything in Kenya
         </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
-          Buy, sell, book, hire and campaign in all 47 counties, from everyday classifieds to jobs, services, politics and digital products.
+        <p className="mt-4 max-w-md text-pretty text-base leading-relaxed text-white/85 md:text-lg">
+          Buy and sell, book a service, find work and follow the 2027 race, in all 47 counties.
         </p>
+      </div>
 
-        <form onSubmit={submit} role="search" className="relative mx-auto mt-7 max-w-4xl text-left md:mt-9">
-          <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_16px_40px_-20px_rgb(0_0_0/0.25)] focus-within:border-primary md:flex md:h-[68px] md:items-center md:rounded-full md:pr-2">
+      <div className="relative z-10 -mt-12 px-4 md:-mt-9 md:px-12 lg:px-16">
+        <form onSubmit={submit} role="search" className="relative">
+          <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_18px_44px_-18px_rgb(0_0_0/0.35)] focus-within:border-primary md:flex md:h-[72px] md:items-center md:pr-2.5">
             <label className="col-span-2 flex h-14 items-center gap-3 px-4 md:h-full md:flex-1 md:pl-6">
               <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <input
@@ -104,7 +107,7 @@ const HeroSection = () => {
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             </label>
-            <button type="submit" className="col-span-2 m-2 h-12 rounded-xl bg-primary px-8 text-base font-bold text-primary-foreground transition-colors hover:bg-primary/90 md:m-0 md:h-[52px] md:rounded-full">
+            <button type="submit" className="col-span-2 m-2 h-12 rounded-xl bg-primary px-8 text-base font-bold text-primary-foreground transition-colors hover:bg-primary/90 md:m-0 md:h-[52px]">
               Search
             </button>
           </div>
@@ -123,7 +126,7 @@ const HeroSection = () => {
                       <span className="block truncate text-sm font-semibold text-foreground">{cleanTitle(ad.title)}</span>
                       <span className="block truncate text-[13px] text-muted-foreground">{ad.town ? `${ad.town}, ${ad.county}` : ad.county}</span>
                     </span>
-                    <span className="shrink-0 text-sm font-bold text-primary">KSh {Number(ad.price).toLocaleString()}</span>
+                    <span className="shrink-0 text-sm font-bold text-primary">{priceLabel(ad.price)}</span>
                   </Link>
                 </li>
               ))}
@@ -131,23 +134,12 @@ const HeroSection = () => {
           )}
         </form>
 
-        <div className="mt-2 flex flex-wrap justify-center gap-x-6 text-sm font-semibold text-primary">
-          {!county && (
-            <button type="button" onClick={detect} disabled={detecting} className="inline-flex min-h-11 items-center gap-1.5 hover:underline">
-              {detecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
-              {detecting ? "Finding what's near you…" : "Use my location"}
-            </button>
-          )}
-          <Link to="/post" className="inline-flex min-h-11 items-center hover:underline">Got something to offer? Publish it free</Link>
-        </div>
-
-        <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:flex-wrap md:justify-center md:px-0">
-          {INTENTS.map((item) => (
-            <Link key={item.to} to={item.to} className="inline-flex h-11 shrink-0 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary">
-              {item.label}
-            </Link>
-          ))}
-        </div>
+        {!county && (
+          <button type="button" onClick={detect} disabled={detecting} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+            {detecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
+            {detecting ? "Finding what's near you…" : "Use my location"}
+          </button>
+        )}
       </div>
     </section>
   );

@@ -22,15 +22,18 @@ const LatestBlogPosts = () => {
   if (posts.length === 0) return null;
 
   return (
-    <section className="container-app py-9 md:py-14">
+    <section className="container-app py-10 md:py-16">
       <SectionHeading title="Guides and tips" to="/blog" linkLabel="All guides" />
-      <div className="grid gap-5 md:grid-cols-3">
-        {posts.map((post) => (
-          <Link key={post.slug} to={`/blog/${post.slug}`} className="group flex items-center gap-4 md:block">
-            <span className="block h-24 w-32 shrink-0 overflow-hidden rounded-2xl bg-muted md:aspect-[16/9] md:h-auto md:w-full">
-              <OptimizedImage src={post.image} alt="" width={640} height={360} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+      <div className="grid gap-5 md:grid-cols-2 md:gap-8">
+        {posts.map((post, i) => (
+          <Link key={post.slug} to={`/blog/${post.slug}`} className={`group flex gap-4 md:gap-6 ${i === 0 ? "flex-col md:row-span-2" : "items-center"}`}>
+            <span className={`block shrink-0 overflow-hidden rounded-2xl bg-muted ${i === 0 ? "aspect-[16/9] w-full" : "aspect-[4/3] w-32 md:w-52"}`}>
+              <OptimizedImage src={post.image} alt="" width={i === 0 ? 800 : 416} height={i === 0 ? 450 : 312} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
             </span>
-            <span className="line-clamp-3 min-w-0 font-heading text-base font-bold leading-snug text-foreground group-hover:text-primary md:mt-3 md:text-lg">{post.title}</span>
+            <span className="min-w-0">
+              <span className={`line-clamp-3 font-heading font-bold leading-snug text-foreground group-hover:text-primary ${i === 0 ? "text-xl md:text-2xl" : "text-base md:text-xl"}`}>{post.title}</span>
+              {post.excerpt && <span className={`mt-1.5 text-[15px] leading-relaxed text-muted-foreground ${i === 0 ? "line-clamp-2" : "hidden md:line-clamp-2"}`}>{post.excerpt}</span>}
+            </span>
           </Link>
         ))}
       </div>

@@ -11,23 +11,23 @@ const STEPS = [
 const GrowBanner = () => {
   const { ready, install } = usePwaInstall();
   return (
-    <section className="container-app py-9 md:py-14">
-      <div className="grid gap-9 rounded-3xl bg-brand-deep p-6 text-white sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-14">
+    <section className="container-app pb-10 md:pb-16">
+      <div className="grid gap-9 rounded-3xl bg-gold-light p-6 text-foreground sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-14">
         <div>
-          <h2 className="text-balance font-heading text-3xl font-extrabold leading-[1.1] tracking-tight [word-spacing:0.06em] md:text-4xl">Grow your business on KenyaAdvert</h2>
+          <h2 className="text-balance font-heading text-3xl font-bold leading-[1.08] tracking-tight md:text-[40px]">Got something to sell?</h2>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/post-ad" className="inline-flex h-12 items-center rounded-full bg-white px-6 font-bold text-brand-deep transition-opacity hover:opacity-90">Post an ad</Link>
-            <Link to="/subscriptions" className="inline-flex h-12 items-center rounded-full border border-white/40 px-6 font-bold transition-colors hover:bg-white/10">View packages</Link>
+            <Link to="/post-ad" className="inline-flex h-12 items-center rounded-xl bg-primary px-6 font-bold text-primary-foreground transition-opacity hover:opacity-90">Post an ad</Link>
+            <Link to="/subscriptions" className="inline-flex h-12 items-center rounded-xl border border-foreground/25 px-6 font-bold transition-colors hover:border-foreground">View packages</Link>
             {ready && <button type="button" onClick={install} className="h-12 px-2 font-bold underline underline-offset-4">Install the app</button>}
           </div>
         </div>
         <ol className="grid gap-5 sm:grid-cols-3 sm:gap-6">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="flex gap-4 border-white/20 sm:block sm:border-l sm:pl-5">
-              <span className="font-heading text-xl font-extrabold text-gold">{i + 1}</span>
+            <li key={step.title} className="flex gap-4 border-foreground/15 sm:block sm:border-l sm:pl-5">
+              <span className="font-heading text-xl font-bold text-primary">{i + 1}</span>
               <span className="block sm:mt-2">
                 <span className="block font-heading text-lg font-bold leading-snug">{step.title}</span>
-                <span className="mt-1 block text-[15px] leading-relaxed text-white/80">{step.text}</span>
+                <span className="mt-1 block text-[15px] leading-relaxed text-muted-foreground">{step.text}</span>
               </span>
             </li>
           ))}

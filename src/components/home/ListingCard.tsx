@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import OptimizedImage from "@/components/OptimizedImage";
 import { useFavourite } from "@/hooks/use-favourite";
 import { getAdPath } from "@/lib/ad-links";
-import { cleanTitle, type HomeAdRow } from "@/lib/distinct-ads";
+import { cleanTitle, priceLabel, type HomeAdRow } from "@/lib/distinct-ads";
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 
@@ -58,8 +58,8 @@ const ListingCard = ({ ad, onMissing }: { ad: HomeAdRow; onMissing?: (id: string
       </div>
 
       <div className="flex flex-1 flex-col pt-3">
-        <p className="font-heading text-[17px] font-extrabold leading-none tracking-tight text-primary md:text-lg">
-          KSh {Number(ad.price).toLocaleString()}
+        <p className="font-heading text-[17px] font-bold leading-none tracking-tight text-foreground">
+          {priceLabel(ad.price)}
         </p>
         <h3 className="mt-2 line-clamp-2 text-sm font-medium leading-snug tracking-normal text-foreground/90">
           <Link

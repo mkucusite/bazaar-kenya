@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTitle, distinctAds, mixCategories, spreadSellers, type HomeAdRow } from "@/lib/distinct-ads";
+import { cleanTitle, distinctAds, mixCategories, priceLabel, spreadSellers, type HomeAdRow } from "@/lib/distinct-ads";
 
 const ad = (over: Partial<HomeAdRow>): HomeAdRow => ({
   id: Math.random().toString(), slug: "s", title: "Sofa", price: 100, county: "Nairobi", town: null,
@@ -28,8 +28,13 @@ describe("homepage ads", () => {
     expect(distinctAds([ad({ id: "1" }), ad({ id: "2", county: "Kisumu" })], "Kisumu").map((a) => a.id)).toEqual(["2"]);
   });
 
-  it("skips ads with no photo, no price or a section of their own", () => {
-    expect(distinctAds([ad({ images: null }), ad({ price: 0 }), ad({ title: "Private Massage" })])).toEqual([]);
+  it("skips ads with no photo or a section of their own", () => {
+    expect(distinctAds([ad({ images: null }), ad({ title: "Private Massage" })])).toEqual([]);
+  });
+
+  it("labels ads that have no price", () => {
+    expect(priceLabel(0)).toBe("Ask for price");
+    expect(priceLabel(25000)).toBe("KSh 25,000");
   });
 
   it("alternates categories and keeps every ad", () => {

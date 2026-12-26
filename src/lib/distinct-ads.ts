@@ -23,6 +23,9 @@ export const cleanTitle = (title: string) =>
     .replace(/\s*\(Best Price in [^)]*\)\s*$/i, "")
     .trim();
 
+/** Sellers may leave the price out. */
+export const priceLabel = (price: number | null) => (Number(price) ? `KSh ${Number(price).toLocaleString()}` : "Ask for price");
+
 const photoKey = (ad: HomeAdRow) => ad.images?.[0]?.split("?")[0] || "";
 
 /** Massage has its own section and is often filed under Vehicles or Property, so it stays out of the general ads. */
@@ -37,7 +40,7 @@ export const distinctAds = (ads: HomeAdRow[], county?: string | null): HomeAdRow
   const seen = new Map<string, number>();
   for (const ad of ads) {
     const photo = photoKey(ad);
-    if (!photo || !Number(ad.price) || belongsElsewhere(ad)) continue;
+    if (!photo || belongsElsewhere(ad)) continue;
     const titleKey = `t:${cleanTitle(ad.title).toLowerCase()}`;
     const imageKey = `i:${photo}`;
     const at = seen.get(titleKey) ?? seen.get(imageKey);
