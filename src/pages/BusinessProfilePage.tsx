@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import SEOHead from "@/components/SEOHead";
+import { businessDescription, businessSchema, businessTitle } from "@/lib/item-seo";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -29,7 +30,7 @@ const waNumber = (raw: string) => {
 };
 const outside = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
-const ProfileView = ({ profile, ads, isOwner, onEdit }: { profile: BusinessProfile; ads: HomeAdRow[]; isOwner: boolean; onEdit: () => void }) => {
+const ProfileView = ({ profile, ads, isOwner, onEdit, heading: Name = "h1" }: { profile: BusinessProfile; ads: HomeAdRow[]; isOwner: boolean; onEdit: () => void; heading?: "h1" | "h2" }) => {
   const share = async () => {
     const url = `https://www.kenyaadverts.com/business-profile?id=${profile.id}`;
     try {
@@ -44,10 +45,10 @@ const ProfileView = ({ profile, ads, isOwner, onEdit }: { profile: BusinessProfi
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
         {profile.logo_url && <img src={profile.logo_url} alt="" className="h-20 w-20 rounded-2xl bg-muted object-cover" />}
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-balance font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[36px]">
+          <Name className="flex flex-wrap items-center gap-2 text-balance font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[36px]">
             {profile.business_name}
             {profile.is_verified && <span className="inline-flex items-center gap-1 text-base font-semibold text-primary"><ShieldCheck className="h-5 w-5" /> Verified</span>}
-          </h2>
+          </Name>
           <p className="mt-1 text-base text-muted-foreground">
             {[profile.location, profile.created_at && `on KenyaAdvert since ${new Date(profile.created_at).toLocaleDateString("en-KE", { month: "long", year: "numeric" })}`].filter(Boolean).join(", ")}
           </p>
@@ -194,10 +195,8 @@ const BusinessProfilePage = () => {
 
   const isPublicView = !!profileIdParam;
   const isOwner = !!user && profile?.user_id === user.id;
-  const seoTitle = profile ? `${profile.business_name} — Business Profile on KenyaAdvert` : "Business Profile — Showcase Your Business on KenyaAdvert";
-  const seoDescription = profile
-    ? `${profile.business_name}${profile.location ? ` in ${profile.location}` : ""}. ${profile.description || "See what they sell and how to reach them on KenyaAdvert."}`
-    : "A business page on KenyaAdvert.";
+  const seoTitle = profile ? businessTitle(profile) : "Business page on KenyaAdvert";
+  const seoDescription = profile ? businessDescription(profile) : "A business page on KenyaAdvert, with contacts and everything they have for sale.";
   const seoCanonical = profileIdParam
     ? `https://www.kenyaadverts.com/business-profile?id=${profileIdParam}`
     : "https://www.kenyaadverts.com/business-profile";
@@ -254,7 +253,7 @@ const BusinessProfilePage = () => {
     return (
       <AccountLayout title="Business page" line={profile && !editing ? "This is what buyers see." : "One page for your shop: your contacts, your story and everything you have for sale."}>
         {loading ? <Loading /> : profile && !editing
-          ? <ProfileView profile={profile} ads={ads} isOwner={isOwner} onEdit={() => setEditing(true)} />
+          ? <ProfileView heading="h2" profile={profile} ads={ads} isOwner={isOwner} onEdit={() => setEditing(true)} />
           : <ProfileForm profile={profile} onSaved={handleSaved} onCancel={profile ? () => setEditing(false) : undefined} userId={user?.id || ""} />}
       </AccountLayout>
     );
@@ -262,7 +261,7 @@ const BusinessProfilePage = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <SEOHead title={seoTitle} description={seoDescription} canonical={seoCanonical} ogImage={profile?.logo_url || "https://www.kenyaadverts.com/og-image.png"} robots={profile ? undefined : "noindex, follow"} />
+      <SEOHead title={seoTitle} description={seoDescription} canonical={seoCanonical} ogImage={profile?.logo_url || "https://www.kenyaadverts.com/og-image.png"} robots={profile ? undefined : "noindex, follow"} structuredData={profile ? { "@context": "https://schema.org", ...businessSchema(profile, seoCanonical) } : undefined} />
       <Navbar />
       <main className="container-app py-8 md:py-12">
         {loading ? <Loading /> : !profile ? (

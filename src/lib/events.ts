@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { eventEnd } from "./item-seo";
 
 /** Everything a visitor may read. The join link is private and comes from eventLink(). */
 export const EVENT_COLUMNS =
@@ -31,10 +32,9 @@ export type EventRow = {
 export const eventImages = (e: Pick<EventRow, "gallery_images" | "cover_image">) =>
   e.gallery_images?.length ? e.gallery_images : e.cover_image ? [e.cover_image] : [];
 
-/** An event with no end time counts as over six hours after it starts. */
 export const eventState = (e: Pick<EventRow, "start_at" | "end_at">, now = Date.now()): "upcoming" | "live" | "ended" => {
   const start = new Date(e.start_at).getTime();
-  const end = e.end_at ? new Date(e.end_at).getTime() : start + 6 * 3_600_000;
+  const end = eventEnd(e);
   return now >= end ? "ended" : now >= start ? "live" : "upcoming";
 };
 

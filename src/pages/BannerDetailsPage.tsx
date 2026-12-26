@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
+import { campaignDescription, campaignSchema, campaignTitle } from "@/lib/item-seo";
 import EmptyState from "@/components/EmptyState";
 import ShareButtons from "@/components/ShareButtons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -113,49 +114,11 @@ const BannerDetailsPage = () => {
   const urlPath = isPolitician ? "politics" : "banners";
   const detailUrl = `https://www.kenyaadverts.com/${urlPath}/${banner.slug || banner.id}`;
 
-  const jsonLd: any = {
-    "@context": "https://schema.org",
-    "@type": isPolitician ? "Person" : "Organization",
-    name: banner.business_name,
-    description: banner.description || `${banner.business_name} on KenyaAdvert`,
-    image: banner.banner_image,
-    url: detailUrl,
-  };
-  if (isPolitician) {
-    if (banner.running_position) jsonLd.jobTitle = `Aspirant — ${banner.running_position}`;
-    if (banner.party_name) jsonLd.affiliation = { "@type": "Organization", name: banner.party_name };
-    jsonLd.nationality = "Kenyan";
-  }
-
-  const seoTitle = isPolitician
-    ? `${banner.business_name}${banner.running_position ? ` — ${banner.running_position}` : ""}${banner.county ? `, ${banner.county}` : ""}${banner.party_name ? ` (${banner.party_name})` : ""}`
-    : `${banner.business_name} — ${meta.label}${banner.county ? ` in ${banner.county}` : ""}`;
-  const buildPoliticianDesc = () => {
-    const parts: string[] = [];
-    parts.push(`${banner.business_name}`);
-    if (banner.running_position) parts.push(`is running for ${banner.running_position}`);
-    if (banner.county) parts.push(`in ${banner.county} County, Kenya`);
-    if (banner.party_name) parts.push(`on the ${banner.party_name} party ticket`);
-    let lead = parts.join(" ").replace(/\s+/g, " ").trim() + ".";
-    if (banner.slogan) lead += ` Slogan: "${banner.slogan}".`;
-    const manifesto = Array.isArray(banner.manifesto_points) && banner.manifesto_points.length
-      ? ` Key pledges: ${banner.manifesto_points.slice(0, 3).join("; ")}.`
-      : "";
-    const tail = banner.description ? ` ${String(banner.description).replace(/<[^>]*>/g, " ").trim()}` : "";
-    return `${lead}${manifesto}${tail} View and share on KenyaAdvert.`.replace(/\s+/g, " ").trim();
-  };
-  const buildBusinessDesc = () => {
-    const loc = banner.county ? ` in ${banner.county}, Kenya` : " in Kenya";
-    const base = banner.description
-      ? String(banner.description).replace(/<[^>]*>/g, " ").trim()
-      : `${banner.business_name} — ${meta.label.toLowerCase()}${loc}. Discover services, browse the gallery, contact directly or visit the website.`;
-    return `${base} See it on KenyaAdvert.`.replace(/\s+/g, " ").trim();
-  };
-  const seoDesc = (isPolitician ? buildPoliticianDesc() : buildBusinessDesc()).slice(0, 300);
+  const jsonLd = { "@context": "https://schema.org", ...campaignSchema(banner, detailUrl) };
 
   return (
     <div className="min-h-screen bg-background">
-      <SEOHead title={seoTitle} description={seoDesc} canonical={detailUrl} ogImage={banner.banner_image} structuredData={jsonLd} />
+      <SEOHead title={campaignTitle(banner)} description={campaignDescription(banner)} canonical={detailUrl} ogImage={banner.banner_image} structuredData={jsonLd} />
       <Navbar />
 
       <main className="container-app py-5 md:py-10">

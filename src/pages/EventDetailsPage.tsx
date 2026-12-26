@@ -10,6 +10,7 @@ import FormattedDescription from "@/components/FormattedDescription";
 import Navbar from "@/components/Navbar";
 import ReportDialog from "@/components/ReportDialog";
 import SEOHead from "@/components/SEOHead";
+import { eventDescription, eventSchema, eventTitle } from "@/lib/item-seo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -185,19 +186,8 @@ const EventDetailsPage = () => {
     }
   };
 
-  const plain = (event.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   const where = event.is_virtual ? "Online" : event.location || "Place to be announced";
-  const seo = [`${event.title}, ${format(start, "EEEE d MMMM yyyy, h:mm a")}.`, `${where}.`, price ? `Tickets KSh ${price.toLocaleString()}.` : "Free entry.", plain].filter(Boolean).join(" ");
-  const jsonLd = {
-    "@context": "https://schema.org", "@type": "Event", name: event.title, url,
-    startDate: event.start_at, endDate: event.end_at || undefined,
-    eventStatus: "https://schema.org/EventScheduled",
-    eventAttendanceMode: `https://schema.org/${event.is_virtual ? "Online" : "Offline"}EventAttendanceMode`,
-    location: event.is_virtual ? { "@type": "VirtualLocation", url } : { "@type": "Place", name: event.location || "Kenya", address: { "@type": "PostalAddress", addressLocality: event.location || undefined, addressCountry: "KE" } },
-    image: images.length ? images : undefined, description: plain || seo,
-    organizer: event.host_name ? { "@type": "Organization", name: event.host_name, url } : undefined,
-    offers: { "@type": "Offer", price, priceCurrency: "KES", availability: `https://schema.org/${full ? "SoldOut" : "InStock"}`, validFrom: event.created_at, url },
-  };
+  const jsonLd = { "@context": "https://schema.org", ...eventSchema(event, url) };
 
   const main = "inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground transition-colors hover:bg-primary/90";
   const side = "inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[15px] font-semibold text-foreground hover:border-primary hover:text-primary";
@@ -205,8 +195,8 @@ const EventDetailsPage = () => {
   return (
     <div className="min-h-screen bg-background">
       <SEOHead
-        title={`${event.title}, ${format(start, "d MMM yyyy")} | KenyaAdvert`}
-        description={seo.length > 300 ? `${seo.slice(0, 297).trim()}...` : seo}
+        title={eventTitle(event)}
+        description={eventDescription(event)}
         canonical={url} ogImage={images[0] || undefined} structuredData={jsonLd}
       />
       <Navbar />

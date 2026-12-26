@@ -2,7 +2,14 @@
 // real title, canonical, content and status code. The React app still boots on top.
 //
 // 200 = page exists   301 = moved   404 = gone   503 = database down, try later
-import { COUNTIES, DIRECTORY_PATHS, LIVE_ADS, SITE, findCounty, looseKey, mainCopies, politicians, rows, slugify, titleBase } from "./_seo-data.js";
+import { COUNTIES, DIRECTORY_PATHS, LIVE_ADS, SITE, businessReady, findCounty, jobClosed, looseKey, mainCopies, politicians, rows, slugify, titleBase } from "./_seo-data.js";
+import { formatAttributeValue, getFieldsForCategory } from "../src/lib/category-fields.js";
+import { EXTRA_FIELDS } from "../src/lib/intent.js";
+import {
+  adCondition, adDescription, adSchema, adTitle, businessDescription, businessSchema, businessTitle, campaignDescription, campaignSchema, campaignTitle,
+  digitalSchema, eventDescription, eventPrice, eventSchema, eventStale, eventTitle, fullDescription, placeOf,
+} from "../src/lib/item-seo.js";
+import { listingSchema } from "../src/lib/listing-schema.js";
 import { SERVICE_TOPICS } from "../src/lib/services.js";
 import { ASPIRANTS, POSITION_LABEL, type Position } from "../src/data/elections2027.js";
 
@@ -60,12 +67,34 @@ const adItems = (ads: any[], limit: number) => {
     .map((a) => link(`/ads/${a.slug}`, a.title, [ksh(a.price), a.county].filter(Boolean).join(" · ")));
 };
 const q = encodeURIComponent;
+/** Every photo of an item, described, so it can appear in image search too. */
+const gallery = (images: unknown[] | null | undefined, alt: string) =>
+  [...new Set((images || []).filter((i): i is string => typeof i === "string" && /^https?:/.test(i)))]
+    .slice(0, 8)
+    .map((src, i) => `<img src="${esc(src)}" alt="${esc(i ? `${alt}, photo ${i + 1}` : alt)}" width="600"/>`)
+    .join("\n");
+const factList = (facts: [string, unknown][]) => {
+  const known = facts.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false);
+  return known.length ? `<h2>Details</h2><dl>${known.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "";
+};
+const niceDay = (v: unknown) => { const d = new Date(String(v)); return isNaN(+d) ? String(v) : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Nairobi" }); };
+const PRIVATE_ATTRIBUTES = new Set(["store_map_url", "store_latitude", "store_longitude"]);
+const adFacts = (ad: any, category = "", subcategory = ""): [string, unknown][] => {
+  const attrs: Record<string, unknown> = ad.attributes && typeof ad.attributes === "object" ? ad.attributes : {};
+  const fields = getFieldsForCategory(category, subcategory);
+  const known = new Set(fields.map((f) => f.key));
+  return [
+    ["Condition", adCondition(ad)],
+    ...fields.filter((f) => attrs[f.key]).map((f): [string, unknown] => [f.label, formatAttributeValue(f, attrs[f.key])]),
+    ...Object.entries(attrs).filter(([k, v]) => !known.has(k) && !PRIVATE_ATTRIBUTES.has(k) && typeof v !== "object").map(([k, v]): [string, unknown] => [k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), v]),
+  ];
+};
 
 // ---------- Individual records ----------
 
 async function adPage(slug: string): Promise<Result> {
   const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
-  const [ad] = await rows(`${LIVE_ADS}&${isId ? "id" : "slug"}=eq.${q(slug)}&select=*,categories(name)&limit=1`);
+  const [ad] = await rows(`${LIVE_ADS}&${isId ? "id" : "slug"}=eq.${q(slug)}&select=*,categories(name),subcategories(name)&limit=1`);
   if (!ad) {
     if (isId) return null;
     // Same ad under a different copy number ("…-23" → "…-4"), different case, or its short ad code.
@@ -85,43 +114,32 @@ async function adPage(slug: string): Promise<Result> {
 
   const base = titleBase(ad.title);
   const pattern = base.replace(/[^\p{L}\p{N} ]/gu, "*");
-  const [group, related] = await Promise.all([
+  const [group, related, reviews, [shop]] = await Promise.all([
     rows(`${LIVE_ADS}&title=ilike.${q(`${pattern}*`)}&select=${AD_CARD}&order=created_at.asc,slug.asc&limit=200`),
     ad.category_id ? rows(`${LIVE_ADS}&category_id=eq.${ad.category_id}&id=neq.${ad.id}&select=${AD_CARD}&order=created_at.desc&limit=40`) : Promise.resolve([]),
+    rows(`reviews?ad_id=eq.${ad.id}&parent_id=is.null&select=rating,body,guest_name&order=created_at.desc&limit=100`),
+    rows(`business_profiles?user_id=eq.${ad.user_id}&select=id,business_name&limit=1`),
   ]);
   const main = mainCopies(group.some((a) => a.slug === ad.slug) ? group : [...group, ad]).get(ad.slug)!;
   const category = ad.categories?.name as string | undefined;
-  const place = [...new Set([ad.town, ad.county].filter(Boolean))].join(", ");
-  const image = ad.images?.find((i: string) => /^https?:/.test(i));
+  const place = placeOf(ad.town, ad.county);
   const canonical = `/ads/${main.slug}`;
-  const condition: Record<string, string> = { new: "NewCondition", refurbished: "RefurbishedCondition", used: "UsedCondition" };
   return {
-    title: clip(ad.county ? `${ad.title} in ${ad.county}` : ad.title, 65),
-    description: clip(`${ad.title}${ad.price > 0 ? ` for ${ksh(ad.price)}` : ""}${place ? ` in ${place}` : ""}. ${plain(ad.description)}`, 158),
+    title: clip(adTitle(ad), 65),
+    description: clip(adDescription(ad), 158),
     canonical,
-    image,
+    image: ad.images?.find((i: string) => /^https?:/.test(i)),
     type: "product",
     schema: [
-      {
-        "@type": "Product",
-        name: ad.title,
-        description: clip(ad.description || ad.title, 500),
-        image: ad.images?.filter((i: string) => /^https?:/.test(i)),
-        url: `${SITE}${canonical}`,
-        category,
-        ...(ad.price > 0 && {
-          offers: {
-            "@type": "Offer", price: String(ad.price), priceCurrency: "KES", availability: "https://schema.org/InStock", url: `${SITE}${canonical}`,
-            ...(condition[String(ad.condition || "").toLowerCase()] && { itemCondition: `https://schema.org/${condition[String(ad.condition).toLowerCase()]}` }),
-          },
-        }),
-      },
-      crumbs(["Browse ads", "/search"], ...(category ? [[category, `/search?category=${q(category)}`] as [string, string]] : []), [ad.title, canonical]),
+      adSchema(ad, SITE + canonical, category, reviews),
+      crumbs(["Browse ads", "/search"], ...(category ? [[category, `/search?category=${q(category)}`] as [string, string]] : []), [ad.title.trim(), canonical]),
     ],
     body: `<h1>${esc(ad.title)}</h1>
-<p>${[ksh(ad.price), ad.condition, place, category].filter(Boolean).map(esc).join(" · ")}</p>
-${image ? `<img src="${esc(image)}" alt="${esc(ad.title)}" width="600"/>` : ""}
+<p>${[ksh(ad.price), adCondition(ad), place, category].filter(Boolean).map(esc).join(" · ")}</p>
+${gallery(ad.images, [ad.title.trim(), ad.county].filter(Boolean).join(", "))}
 ${paragraphs(ad.description)}
+${factList(adFacts(ad, category, ad.subcategories?.name))}
+${shop ? `<p>Sold by <a href="/business-profile?id=${shop.id}">${esc(shop.business_name)}</a></p>` : ""}
 ${category ? `<p><a href="/search?category=${q(category)}">More ${esc(category)} ads in Kenya</a></p>` : ""}
 ${list("Similar ads", adItems(related, 10))}`,
   };
@@ -144,68 +162,95 @@ async function blogPage(slug: string): Promise<Result> {
 }
 
 async function eventPage(slug: string): Promise<Result> {
-  const [e] = await rows(`events?is_published=eq.true&is_hidden_by_report=eq.false&slug=eq.${q(slug)}&select=title,slug,description,cover_image,start_at,end_at,timezone,location,is_virtual,host_name,created_at,updated_at&limit=1`);
+  const fields = "title,slug,description,cover_image,gallery_images,start_at,end_at,timezone,location,is_virtual,host_name,ticket_price,is_paid,capacity,attendee_count,is_listed,created_at,updated_at";
+  const [e] = await rows(`events?is_published=eq.true&is_hidden_by_report=eq.false&slug=eq.${q(slug)}&select=${fields}&limit=1`);
   if (!e) return null;
-  const when = e.start_at ? new Date(e.start_at).toLocaleString("en-KE", { dateStyle: "full", timeStyle: "short", timeZone: e.timezone || "Africa/Nairobi" }) : "";
+  const canonical = `/events/${e.slug}`;
+  const next = await rows(`events?is_published=eq.true&is_listed=eq.true&is_hidden_by_report=eq.false&slug=neq.${q(slug)}&start_at=gte.${new Date().toISOString()}&select=slug,title,location&order=start_at.asc&limit=8`);
+  const when = new Date(e.start_at).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Nairobi" });
+  const price = eventPrice(e);
   return {
-    title: clip(e.title, 65),
-    description: clip(`${e.title}${e.location ? ` at ${e.location}` : ""}${when ? `, ${when}` : ""}. ${plain(e.description)}`, 158),
-    canonical: `/events/${e.slug}`, image: e.cover_image,
-    schema: [
-      {
-        "@type": "Event", name: e.title, startDate: e.start_at, endDate: e.end_at || undefined, description: clip(e.description || e.title, 500), image: e.cover_image || undefined,
-        eventAttendanceMode: `https://schema.org/${e.is_virtual ? "Online" : "Offline"}EventAttendanceMode`,
-        location: e.is_virtual ? { "@type": "VirtualLocation", url: `${SITE}/events/${e.slug}` } : { "@type": "Place", name: e.location || "Kenya", address: e.location || "Kenya" },
-        organizer: e.host_name ? { "@type": "Organization", name: e.host_name } : undefined,
-      },
-      crumbs(["Events", "/events"], [e.title, `/events/${e.slug}`]),
-    ],
-    body: `<h1>${esc(e.title)}</h1><p>${[when, e.location].filter(Boolean).map(esc).join(" · ")}</p>${paragraphs(e.description)}<p><a href="/events">All events in Kenya</a></p>`,
+    title: clip(eventTitle(e), 65), description: clip(eventDescription(e), 158), canonical,
+    image: e.cover_image || e.gallery_images?.[0], index: e.is_listed !== false && !eventStale(e),
+    schema: [eventSchema(e, SITE + canonical), crumbs(["Events", "/events"], [e.title, canonical])],
+    body: `<h1>${esc(e.title)}</h1><p>${[when, e.is_virtual ? "Online" : e.location, price ? `Tickets ${ksh(price)}` : "Free entry", e.host_name && `Hosted by ${e.host_name}`].filter(Boolean).map(esc).join(" · ")}</p>
+${gallery(e.gallery_images?.length ? e.gallery_images : [e.cover_image], e.title)}
+${paragraphs(e.description)}${list("More events", next.map((n) => link(`/events/${n.slug}`, n.title, n.location || "")))}<p><a href="/events">All events in Kenya</a></p>`,
   };
 }
 
 async function digitalPage(slug: string): Promise<Result> {
-  const [p] = await rows(`digital_products?is_published=eq.true&slug=eq.${q(slug)}&select=slug,title,short_description,description,price,images,category,seo_title,seo_description&limit=1`);
+  const [p] = await rows(`digital_products?is_published=eq.true&slug=eq.${q(slug)}&select=id,slug,title,short_description,description,price,images,category,seo_title,seo_description,seller_name&limit=1`);
   if (!p) return null;
+  const canonical = `/digital-store/${p.slug}`;
+  const more = await rows(`digital_products?is_published=eq.true&slug=neq.${q(slug)}&select=slug,title,price&order=created_at.desc&limit=10`);
+  const price = ksh(p.price) || "Free";
   return {
     title: clip(p.seo_title || p.title, 65),
-    description: clip(p.seo_description || p.short_description || p.description, 158),
-    canonical: `/digital-store/${p.slug}`, image: p.images?.[0], type: "product",
-    schema: [
-      { "@type": "Product", name: p.title, description: clip(p.short_description || p.description, 500), image: p.images, category: p.category || undefined, offers: { "@type": "Offer", price: String(Number(p.price) || 0), priceCurrency: "KES", availability: "https://schema.org/InStock", url: `${SITE}/digital-store/${p.slug}` } },
-      crumbs(["Digital store", "/digital-store"], [p.title, `/digital-store/${p.slug}`]),
-    ],
-    body: `<h1>${esc(p.title)}</h1><p>${esc(ksh(p.price) || "Free")}</p>${paragraphs(p.short_description)}${paragraphs(p.description)}<p><a href="/digital-store">More digital products</a></p>`,
+    description: clip(p.seo_description || fullDescription(p.short_description || `${p.title}. ${plain(p.description)}`, `${price === "Free" ? "Free download" : `${price}, instant download after M-Pesa payment`} on KenyaAdvert.`), 158),
+    canonical, image: p.images?.[0], type: "product",
+    schema: [digitalSchema(p, SITE + canonical), crumbs(["Digital store", "/digital-store"], [p.title, canonical])],
+    body: `<h1>${esc(p.title)}</h1><p>${[price, p.category, p.seller_name && `Sold by ${p.seller_name}`].filter(Boolean).map(esc).join(" · ")}</p>
+${gallery(p.images, p.title)}
+${paragraphs(p.short_description)}${paragraphs(p.description)}${list("More digital products", more.map((m) => link(`/digital-store/${m.slug}`, m.title, ksh(m.price))))}<p><a href="/digital-store">Digital store</a></p>`,
   };
 }
 
 async function listingPage(kind: string, slug: string): Promise<Result> {
   const dir = DIRECTORY_PATHS[kind];
-  const fields = "slug,kind,name,headline,description,meta_description,seo_title,organisation,county,town,price,price_label,images,tags";
+  const fields = "slug,kind,name,headline,description,meta_description,seo_title,organisation,county,town,location_name,phone,website,price,price_label,images,avatar_url,tags,details,created_at";
   const [p] = await rows(`directory_profiles?is_published=eq.true&slug=eq.${q(slug)}&select=${fields}&limit=1`);
   if (!p) return null;
   if (p.kind !== kind) return DIRECTORY_PATHS[p.kind] ? { redirect: `/${DIRECTORY_PATHS[p.kind]}/${p.slug}` } : null;
-  const place = [...new Set([p.town, p.county].filter(Boolean))].join(", ");
-  const more = await rows(`directory_profiles?is_published=eq.true&kind=eq.${q(kind)}&slug=neq.${q(slug)}&select=slug,name,county&limit=10`);
+  const canonical = `/${dir}/${p.slug}`;
+  const place = placeOf(p.location_name, p.town, p.county);
+  const d = p.details || {};
+  const others = await rows(`directory_profiles?is_published=eq.true&kind=eq.${q(kind)}&slug=neq.${q(slug)}&select=slug,kind,name,county,details&order=created_at.desc&limit=30`);
+  const more = [...others.filter((m) => m.county === p.county), ...others.filter((m) => m.county !== p.county)].filter((m) => !jobClosed(m)).slice(0, 10);
+  const what = kind === "job" ? p.organisation || p.headline : p.headline || p.organisation;
+  const facts: [string, unknown][] = [
+    ...(kind === "job" ? ([["Type", d.job_type], ["Education", d.education], ["Experience", d.experience], ["Apply by", d.deadline && niceDay(d.deadline)]] as [string, unknown][]) : []),
+    ...(EXTRA_FIELDS[p.kind as keyof typeof EXTRA_FIELDS] || []).map((f): [string, unknown] => [f.label.replace(/\s*\((optional|if any)\)/i, ""), f.type === "date" && d[f.key] ? niceDay(d[f.key]) : d[f.key]]),
+  ];
   return {
-    title: clip(p.seo_title || `${p.name}${place ? ` — ${place}` : ""}`, 65),
-    description: clip(p.meta_description || `${p.name}. ${p.headline || ""} ${plain(p.description)}`, 158),
-    canonical: `/${dir}/${p.slug}`, image: p.images?.[0],
-    schema: [crumbs([HUBS[dir].h1, `/${dir}`], [p.name, `/${dir}/${p.slug}`])],
-    body: `<h1>${esc(p.name)}</h1><p>${[p.headline, p.organisation, place, p.price_label || ksh(p.price)].filter(Boolean).map(esc).join(" · ")}</p>${paragraphs(p.description)}${p.tags?.length ? `<p>${esc(p.tags.join(", "))}</p>` : ""}${list("More listings", more.map((m) => link(`/${dir}/${m.slug}`, m.name, m.county || "")))}`,
+    title: clip(p.seo_title || `${p.name}${what ? `, ${what}` : ""} in ${p.town || p.county || "Kenya"}`, 65),
+    description: clip(p.meta_description || fullDescription(`${[p.name, what, place].filter(Boolean).join(", ")}. ${p.price ? `${p.price_label || `${kind === "job" ? "Pay" : "From"} ${ksh(p.price)}`}. ` : ""}${plain(p.description)}`, kind === "job" ? "See the details and apply on KenyaAdvert." : "See photos, prices and contacts on KenyaAdvert."), 158),
+    canonical, image: p.images?.[0] || p.avatar_url, index: !jobClosed(p),
+    schema: [{ ...listingSchema(p, SITE + canonical), "@context": undefined }, crumbs([HUBS[dir].h1, `/${dir}`], [p.name, canonical])],
+    body: `<h1>${esc(p.name)}</h1><p>${[p.headline, p.organisation, place, p.price_label || ksh(p.price)].filter(Boolean).map(esc).join(" · ")}</p>
+${gallery(p.images?.length ? p.images : [p.avatar_url], [p.name, p.town || p.county].filter(Boolean).join(", "))}
+${paragraphs(p.description)}${factList(facts)}${p.tags?.length ? `<p>${esc(p.tags.join(", "))}</p>` : ""}${list("More listings", more.map((m) => link(`/${dir}/${m.slug}`, m.name, m.county || "")))}<p><a href="/${dir}">${esc(HUBS[dir].h1)}</a></p>`,
   };
 }
 
-async function bannerPage(slug: string): Promise<Result> {
+async function bannerPage(slug: string, section: string): Promise<Result> {
   const isId = /^[0-9a-f-]{36}$/i.test(slug);
-  const [b] = await rows(`banner_campaigns?status=eq.active&is_hidden_by_report=eq.false&${isId ? "id" : "slug"}=eq.${q(slug)}&select=id,slug,business_name,description,slogan,category,banner_image,county,party_name,running_position&limit=1`);
+  const [b] = await rows(`banner_campaigns?status=eq.active&is_hidden_by_report=eq.false&${isId ? "id" : "slug"}=eq.${q(slug)}&select=id,slug,business_name,description,slogan,category,banner_image,gallery_images,county,party_name,running_position,target_url,manifesto_points,is_listed&limit=1`);
   if (!b) return null;
-  const canonical = `/${b.category === "politician" ? "politics" : "banners"}/${b.slug || b.id}`;
+  const political = b.category === "politician";
+  const canonical = `/${political ? "politics" : "banners"}/${b.slug || b.id}`;
+  if (canonical !== `/${section}/${slug}`) return { redirect: canonical };
+  const more = await rows(`banner_campaigns?status=eq.active&is_listed=eq.true&is_hidden_by_report=eq.false&category=${political ? "eq" : "neq"}.politician&id=neq.${b.id}&select=id,slug,business_name,running_position&order=created_at.desc&limit=8`);
   return {
-    title: clip([b.business_name, b.running_position, b.county].filter(Boolean).join(" — "), 65),
-    description: clip([b.business_name, b.slogan, b.description].filter(Boolean).join(". "), 158),
-    canonical, image: b.banner_image,
-    body: `<h1>${esc(b.business_name)}</h1><p>${[b.running_position, b.county, b.party_name].filter(Boolean).map(esc).join(" · ")}</p>${paragraphs(b.slogan)}${paragraphs(b.description)}`,
+    title: clip(campaignTitle(b), 65), description: clip(campaignDescription(b), 158), canonical, image: b.banner_image, index: b.is_listed !== false,
+    schema: [campaignSchema(b, SITE + canonical), crumbs(political ? ["Politics", "/politics"] : ["Business banners", "/banners"], [b.business_name, canonical])],
+    body: `<h1>${esc(b.business_name)}</h1><p>${[b.running_position, b.county, b.party_name].filter(Boolean).map(esc).join(" · ")}</p>
+${gallery(b.gallery_images?.length ? b.gallery_images : [b.banner_image], b.business_name)}
+${paragraphs(b.slogan)}${paragraphs(b.description)}${b.manifesto_points?.length ? `<h2>Pledges</h2><ul>${b.manifesto_points.map((m: string) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}${list(political ? "More campaigns" : "More businesses", more.map((m) => link(`/${political ? "politics" : "banners"}/${m.slug || m.id}`, m.business_name, m.running_position || "")))}`,
+  };
+}
+
+async function businessPage(id: string): Promise<Result> {
+  const [p] = await rows(`business_profiles?or=(id.eq.${id},user_id.eq.${id})&select=id,user_id,business_name,description,location,logo_url,cover_url,phone,website&limit=1`);
+  if (!p) return null;
+  const canonical = `/business-profile?id=${p.id}`;
+  if (id !== p.id) return { redirect: canonical };
+  const ads = await rows(`${LIVE_ADS}&user_id=eq.${p.user_id}&select=${AD_CARD}&order=created_at.desc&limit=100`);
+  return {
+    title: clip(businessTitle(p), 65), description: clip(businessDescription(p), 158), canonical, image: p.logo_url || p.cover_url || ads[0]?.images?.[0],
+    index: businessReady(p),
+    schema: [businessSchema(p, SITE + canonical), crumbs(["Browse ads", "/search"], [p.business_name, canonical])],
+    body: `<h1>${esc(p.business_name)}</h1><p>${esc(p.location)}</p>${gallery([p.logo_url, p.cover_url], p.business_name)}${paragraphs(p.description)}${list(`For sale from ${p.business_name}`, adItems(ads, 40))}`,
   };
 }
 
@@ -388,17 +433,18 @@ async function hubPage(slug: string): Promise<Result> {
   let extra = "";
   let index = true;
   if (kind) {
-    items = (await rows(`directory_profiles?is_published=eq.true&kind=eq.${kind}&select=slug,name,county&order=created_at.desc&limit=100`)).map((p) => link(`/${slug}/${p.slug}`, p.name, p.county || ""));
+    items = (await rows(`directory_profiles?is_published=eq.true&kind=eq.${kind}&select=slug,kind,name,county,details&order=created_at.desc&limit=200`)).filter((p) => !jobClosed(p)).map((p) => link(`/${slug}/${p.slug}`, p.name, p.county || ""));
     index = items.length > 0;
-  } else if (slug === "events") items = (await rows("events?is_published=eq.true&is_hidden_by_report=eq.false&select=slug,title,location&order=start_at.desc&limit=100")).map((e) => link(`/events/${e.slug}`, e.title, e.location || ""));
+  } else if (slug === "events") items = (await rows("events?is_published=eq.true&is_listed=eq.true&is_hidden_by_report=eq.false&select=slug,title,location,start_at,end_at&order=start_at.desc&limit=100")).filter((e) => !eventStale(e)).map((e) => link(`/events/${e.slug}`, e.title, e.location || ""));
   else if (slug === "blog") items = (await rows("blog_posts?is_published=eq.true&select=slug,title&order=created_at.desc&limit=100")).map((p) => link(`/blog/${p.slug}`, p.title));
   else if (slug === "digital-store") items = (await rows("digital_products?is_published=eq.true&select=slug,title,price&limit=100")).map((p) => link(`/digital-store/${p.slug}`, p.title, ksh(p.price)));
   else if (slug === "banners") {
-    items = (await rows("banner_campaigns?status=eq.active&is_hidden_by_report=eq.false&category=neq.politician&select=id,slug,business_name&limit=100")).map((b) => link(`/banners/${b.slug || b.id}`, b.business_name));
+    items = (await rows("banner_campaigns?status=eq.active&is_listed=eq.true&is_hidden_by_report=eq.false&category=neq.politician&select=id,slug,business_name&limit=100")).map((b) => link(`/banners/${b.slug || b.id}`, b.business_name));
     index = items.length > 0;
   } else if (slug === "services") items = SERVICE_TOPICS.map((s) => link(`/services/${s.slug}`, s.name));
   else if (slug === "politics" || slug === "politicians") {
     items = COUNTIES.map((c) => link(`/counties/${slugify(c)}`, `${c} County`));
+    if (slug === "politics") extra = list("Campaigns", (await rows("banner_campaigns?status=eq.active&is_listed=eq.true&is_hidden_by_report=eq.false&category=eq.politician&select=id,slug,business_name,running_position&order=created_at.desc&limit=100")).map((b) => link(`/politics/${b.slug || b.id}`, b.business_name, b.running_position || "")));
     if (slug === "politicians") extra = list("Profiles", politicians().map((p) => link(`/politicians/${p.slug}`, p.name, p.position || "")));
   } else {
     const [page] = await rows(`site_pages?slug=eq.${q(slug)}&select=content&limit=1`);
@@ -412,11 +458,14 @@ async function hubPage(slug: string): Promise<Result> {
 }
 
 async function homePage(): Promise<Result> {
-  const [ads, cats, posts, events] = await Promise.all([
+  const [ads, cats, posts, events, listings, digital, banners] = await Promise.all([
     rows(`${LIVE_ADS}&select=${AD_CARD}&order=created_at.desc&limit=150`),
     rows("categories?select=name&order=name"),
     rows("blog_posts?is_published=eq.true&select=slug,title&order=created_at.desc&limit=6"),
-    rows("events?is_published=eq.true&is_hidden_by_report=eq.false&select=slug,title,location&order=start_at.desc&limit=6"),
+    rows("events?is_published=eq.true&is_listed=eq.true&is_hidden_by_report=eq.false&select=slug,title,location,start_at,end_at&order=start_at.desc&limit=10"),
+    rows("directory_profiles?is_published=eq.true&select=slug,kind,name,county,details&order=created_at.desc&limit=30"),
+    rows("digital_products?is_published=eq.true&select=slug,title,price&order=created_at.desc&limit=12"),
+    rows("banner_campaigns?status=eq.active&is_listed=eq.true&is_hidden_by_report=eq.false&select=id,slug,business_name,category&order=created_at.desc&limit=12"),
   ]);
   return {
     title: "KenyaAdvert: Free Classifieds in Kenya | Buy & Sell",
@@ -426,7 +475,10 @@ async function homePage(): Promise<Result> {
 ${list("Categories", cats.map((c) => link(`/search?category=${q(c.name)}`, c.name)))}
 ${list("Latest ads", adItems(ads, 40))}
 ${list("Services", SERVICE_TOPICS.map((s) => link(`/services/${s.slug}`, s.name)))}
-${list("Events", events.map((e) => link(`/events/${e.slug}`, e.title, e.location || "")))}
+${list("New jobs and services", listings.filter((p) => DIRECTORY_PATHS[p.kind] && !jobClosed(p)).map((p) => link(`/${DIRECTORY_PATHS[p.kind]}/${p.slug}`, p.name, p.county || "")))}
+${list("Digital products", digital.map((p) => link(`/digital-store/${p.slug}`, p.title, ksh(p.price))))}
+${list("Campaigns", banners.map((b) => link(`/${b.category === "politician" ? "politics" : "banners"}/${b.slug || b.id}`, b.business_name)))}
+${list("Events", events.filter((e) => !eventStale(e)).map((e) => link(`/events/${e.slug}`, e.title, e.location || "")))}
 ${list("Guides", posts.map((p) => link(`/blog/${p.slug}`, p.title)))}`,
   };
 }
@@ -458,7 +510,7 @@ export async function resolve(path: string, query: URLSearchParams): Promise<Res
     if (a === "ads") return adPage(b);
     if (a === "blog") return blogPage(b);
     if (a === "events") return b === "create" ? { redirect: "/events/new" } : eventPage(b);
-    if (a === "banners" || a === "politics") return b === "create" ? { redirect: "/banners/new" } : bannerPage(b);
+    if (a === "banners" || a === "politics") return b === "create" ? { redirect: "/banners/new" } : bannerPage(b, a);
     if (a === "digital-store") return digitalPage(b);
     if (a === "politicians") return politicianPage(b);
     if (a === "counties") return countyPage(b);
@@ -473,9 +525,7 @@ export async function resolve(path: string, query: URLSearchParams): Promise<Res
   if (n === 1 && a === "business-profile") {
     const id = query.get("id") || "";
     if (!/^[0-9a-f-]{36}$/i.test(id)) return id ? null : simple(path, "Business profile — KenyaAdvert");
-    const [p] = await rows(`business_profiles?or=(id.eq.${id},user_id.eq.${id})&select=business_name,description,location,logo_url&limit=1`);
-    if (!p) return null;
-    return { title: clip(p.business_name, 65), description: clip(`${p.business_name}${p.location ? `, ${p.location}` : ""}. ${p.description || ""}`, 158), canonical: `/business-profile?id=${id}`, image: p.logo_url, body: `<h1>${esc(p.business_name)}</h1><p>${esc(p.location)}</p>${paragraphs(p.description)}` };
+    return businessPage(id);
   }
   if (n === 1 && HUBS[a]) return hubPage(a);
   if (n === 1 && PRIVATE.has(a)) return simple(path, "KenyaAdvert");
@@ -512,7 +562,7 @@ export function fill(shell: string, page: Page): string {
 <meta name="twitter:description" content="${esc(page.description)}">
 <meta name="twitter:image" content="${esc(image)}">
 ${page.schema?.length ? `<script type="application/ld+json" data-jsonld="seohead">${json({ "@context": "https://schema.org", "@graph": page.schema })}</script>` : ""}
-<script>window.__PAGE_SEO__=${json({ title: page.title, description: page.description, canonical, robots })};window.__PAGE_SEO__.path=location.pathname+location.search;</script>
+<script>window.__PAGE_SEO__=${json({ title: page.title, description: page.description, canonical, robots, image })};window.__PAGE_SEO__.path=location.pathname+location.search;</script>
 `;
   const body = `${NAV}<main>${page.body}</main>${FOOTER}`;
   return shell

@@ -93,3 +93,10 @@ export function politicians(): any[] {
   }
   return politicianCache!;
 }
+
+/** A job past its closing date leaves search; Google penalises sites that keep advertising it. */
+export const jobClosed = (p: { kind?: string; details?: any }, now = Date.now()) =>
+  p.kind === "job" && !!p.details?.deadline && new Date(`${String(p.details.deadline).slice(0, 10)}T23:59:59+03:00`).getTime() < now;
+
+/** A business page with next to nothing on it is not worth a place in search. */
+export const businessReady = (p: { description?: string | null }) => (p.description || "").trim().length >= 40;

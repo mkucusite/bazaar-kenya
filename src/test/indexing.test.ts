@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mainCopies } from "../../api/_seo-data";
 import handler, { fill, resolve } from "../../api/render";
@@ -81,4 +82,30 @@ describe("other pages", () => {
 it("sitemaps fail loudly instead of coming back short", async () => {
   database(() => 500);
   await expect(build("listings-p1")).rejects.toThrow();
+});
+
+describe("published items", () => {
+  const job = (deadline: string) => ({ slug: "driver", kind: "job", name: "Driver", organisation: "Acme", description: "Drive", county: "Embu", details: { deadline, job_type: "Full Time" }, created_at: "2026-12-01" });
+  it("gives an open job its job details and drops a closed one from search", async () => {
+    database((p) => (p.startsWith("directory_profiles") && p.includes("slug=eq.") ? [job("2099-01-01")] : []));
+    expect((await visit("/jobs/driver")).body).toContain('"@type":"JobPosting"');
+    database((p) => (p.startsWith("directory_profiles") ? [job("2020-01-01")] : []));
+    expect((await visit("/jobs/driver")).body).toContain("noindex");
+    expect(await build("directory")).not.toContain("/jobs/driver");
+  });
+  it("lists photos in the sitemap", async () => {
+    database((p) => (p.startsWith("digital_products") ? [{ slug: "cv", images: ["https://x/cv.jpg"], created_at: "2026-12-01" }] : []));
+    expect(await build("content")).toContain("<image:loc>https://x/cv.jpg</image:loc>");
+  });
+  it("sends a campaign to its own section and a shop to one address", async () => {
+    const id = "11111111-1111-4111-8111-111111111111", owner = "22222222-2222-4222-8222-222222222222";
+    database((p) => (p.startsWith("banner_campaigns") ? [{ id, slug: "jane", category: "politician", business_name: "Jane" }] : p.startsWith("business_profiles") ? [{ id, user_id: owner, business_name: "Shop" }] : []));
+    expect(await resolve("/banners/jane", new URLSearchParams())).toEqual({ redirect: "/politics/jane" });
+    expect(await resolve("/business-profile", new URLSearchParams({ id: owner }))).toEqual({ redirect: `/business-profile?id=${id}` });
+  });
+});
+
+it("the page template carries no hidden text or details of its own about an item", () => {
+  const html = readFileSync("index.html", "utf8");
+  expect(html).not.toMatch(/display:\s*none|<h1|<a |FAQPage|BreadcrumbList|LocalBusiness/);
 });

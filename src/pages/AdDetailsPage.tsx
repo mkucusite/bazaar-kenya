@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import AdCard from "@/components/AdCard";
 import { priceLabel } from "@/lib/distinct-ads";
 import SEOHead from "@/components/SEOHead";
+import { adDescription, adSchema, adTitle } from "@/lib/item-seo";
 import { adKeywords } from "@/lib/seo-keywords";
 import { PREMIUM_ADS, LATEST_ADS } from "@/data/mockData";
 import {
@@ -312,87 +313,10 @@ const AdDetailsPage = () => {
   const storeEmbedUrl = hasStoreCoords
     ? `https://www.openstreetmap.org/export/embed.html?bbox=${storeLongitude - 0.01}%2C${storeLatitude - 0.01}%2C${storeLongitude + 0.01}%2C${storeLatitude + 0.01}&layer=mapnik&marker=${storeLatitude}%2C${storeLongitude}`
     : "";
-  const seoDescription = activeAd
-    ? `${activeAd.title}${activeAd.price > 0 ? ` for KSh ${activeAd.price.toLocaleString()}` : ""} in ${activeAd.town ? `${activeAd.town}, ` : ""}${activeAd.county}, Kenya. View photos, price, condition and seller contacts on KenyaAdvert.`
-    : "";
-
-  let structuredDataPayload;
-  if (activeAd) {
-    const ratedReviews = reviews.filter((r) => r.rating != null);
-    const productSchema = {
-      "@type": "Product",
-      name: activeAd.title,
-      description: activeAd.description || activeAd.title,
-      image: activeAd.images?.filter(img => img !== "/placeholder.svg") || [],
-      url: liveUrl,
-      brand: {
-        "@type": "Brand",
-        name: "KenyaAdvert Marketplace",
-      },
-      category: "Classifieds",
-      sku: activeAd.id,
-      // Real reviews only: invented ratings break Google's rules.
-      ...(ratedReviews.length > 0 && {
-        aggregateRating: {
-          "@type": "AggregateRating",
-          ratingValue: (ratedReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / ratedReviews.length).toFixed(1),
-          reviewCount: ratedReviews.length.toString(),
-          bestRating: "5",
-          worstRating: "1",
-        },
-        review: ratedReviews.slice(0, 5).map((r) => ({
-          "@type": "Review",
-          reviewRating: { "@type": "Rating", ratingValue: String(r.rating), bestRating: "5" },
-          author: { "@type": "Person", name: r.guest_name || "KenyaAdvert Buyer" },
-          reviewBody: r.body,
-        })),
-      }),
-      offers: {
-        "@type": "Offer",
-        price: activeAd.price > 0 ? activeAd.price.toString() : "0",
-        priceCurrency: "KES",
-        priceValidUntil: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-        availability: "https://schema.org/InStock",
-        itemCondition:
-          activeAd.condition === "New"
-            ? "https://schema.org/NewCondition"
-            : activeAd.condition === "Refurbished"
-              ? "https://schema.org/RefurbishedCondition"
-              : "https://schema.org/UsedCondition",
-        seller: {
-          "@type": "Organization",
-          name: "KenyaAdvert Seller",
-        },
-        areaServed: {
-          "@type": "Place",
-          name: `${activeAd.town ? activeAd.town + ", " : ""}${activeAd.county}, Kenya`,
-        },
-      },
-    };
-
-    structuredDataPayload = {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebSite",
-          "name": "KenyaAdvert",
-          "url": "https://www.kenyaadverts.com",
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": "https://www.kenyaadverts.com/search?q={search_term_string}",
-            "query-input": "required name=search_term_string"
-          }
-        },
-        {
-          "@type": "Organization",
-          "name": "KenyaAdvert",
-          "url": "https://www.kenyaadverts.com",
-          "logo": "https://www.kenyaadverts.com/og-image.png"
-        },
-        productSchema
-      ]
-    };
-  }
+  const seoDescription = activeAd ? adDescription(activeAd) : "";
+  const structuredDataPayload = activeAd
+    ? { "@context": "https://schema.org", ...adSchema(activeAd, liveUrl, categoryName, reviews.filter((r) => !r.parent_id)) }
+    : undefined;
 
   if (loading) {
     return (
@@ -632,7 +556,7 @@ const AdDetailsPage = () => {
     <div className="min-h-screen bg-background flex flex-col overflow-x-hidden pb-20 lg:pb-0">
 
       <SEOHead
-        title={activeAd.county ? `${activeAd.title} in ${activeAd.county}` : activeAd.title}
+        title={adTitle(activeAd)}
         description={seoDescription}
         canonical={liveUrl}
         ogImage={activeAd.images?.[0] || `${window.location.origin}/placeholder.svg`}

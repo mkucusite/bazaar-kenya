@@ -22,6 +22,9 @@ interface SEOHeadProps {
   robots?: string;
 }
 
+/** Item details /api/render wrote for the page a crawler landed on; read once, before anything replaces them. */
+const servedSchema = typeof document === "undefined" ? null : document.querySelector('script[data-jsonld="seohead"]')?.textContent || null;
+
 const normalizePath = (path: string) => {
   if (!path) return "/";
   if (path === "/") return "/";
@@ -115,11 +118,6 @@ const generateStructuredData = (props: SEOHeadProps, pathname: string) => {
     url: baseUrl,
     logo: `${baseUrl}/og-image.png`,
     description: "Kenya's premier online classifieds marketplace connecting buyers and sellers nationwide",
-    foundingDate: "2023",
-    founder: {
-      "@type": "Person",
-      name: "KenyaAdvert Team"
-    },
     areaServed: {
       "@type": "Country",
       name: "Kenya"
@@ -133,106 +131,6 @@ const generateStructuredData = (props: SEOHeadProps, pathname: string) => {
   };
 
   schemas.push(websiteSchema, organizationSchema);
-
-  // Product/Listing Schema for ad pages
-  if (pathname.includes('/ads/') && props.title && props.price) {
-    const productSchema: any = {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: props.title,
-      description: props.description || props.title,
-      url: currentUrl,
-      image: props.ogImage || `${baseUrl}/og-image.png`,
-      brand: { "@type": "Brand", name: props.brand || "Various" },
-      category: props.category || "General",
-      offers: {
-        "@type": "Offer",
-        url: currentUrl,
-        priceCurrency: "KES",
-        price: props.price?.toString() || "0",
-        priceValidUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        itemCondition: props.condition?.toLowerCase() === 'used' ? "https://schema.org/UsedCondition" :
-                      props.condition?.toLowerCase() === 'refurbished' ? "https://schema.org/RefurbishedCondition" :
-                      "https://schema.org/NewCondition",
-        availability: "https://schema.org/InStock",
-        seller: {
-          "@type": "Organization",
-          name: props.businessName || "KenyaAdvert Seller"
-        }
-      }
-    };
-
-    // Only real reviews may appear here: invented ratings break Google's rules.
-    if (props.rating && props.reviewCount) {
-      productSchema["aggregateRating"] = {
-        "@type": "AggregateRating",
-        ratingValue: props.rating.toString(),
-        reviewCount: props.reviewCount.toString(),
-        bestRating: "5",
-        worstRating: "1"
-      };
-    }
-
-    schemas.push(productSchema);
-  }
-
-  // Local Business Schema for business profiles
-  if (pathname.includes('/business/') && props.businessName) {
-    const businessSchema = {
-      "@context": "https://schema.org",
-      "@type": "LocalBusiness",
-      name: props.businessName,
-      description: props.description || `${props.businessName} - Verified business on KenyaAdvert`,
-      url: currentUrl,
-      image: props.ogImage,
-      telephone: props.phone,
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: props.adLocation || "Kenya",
-        addressCountry: "Kenya"
-      }
-    };
-
-    if (props.rating && props.reviewCount) {
-      businessSchema["aggregateRating"] = {
-        "@type": "AggregateRating",
-        ratingValue: props.rating,
-        reviewCount: props.reviewCount,
-        bestRating: 5,
-        worstRating: 1
-      };
-    }
-
-    schemas.push(businessSchema);
-  }
-
-  // Article Schema for blog posts
-  if (pathname.includes('/blog/')) {
-    const articleSchema = {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      headline: props.title,
-      description: props.description,
-      url: currentUrl,
-      image: props.ogImage || `${baseUrl}/og-image.png`,
-      datePublished: new Date().toISOString(),
-      dateModified: new Date().toISOString(),
-      author: {
-        "@type": "Person",
-        name: props.author || "KenyaAdvert Editorial Team"
-      },
-      publisher: {
-        "@type": "Organization",
-        name: "KenyaAdvert",
-        logo: {
-          "@type": "ImageObject",
-          url: `${baseUrl}/og-image.png`
-        }
-      }
-    };
-
-    schemas.push(articleSchema);
-  }
 
   // FAQ Schema for FAQ pages
   if (pathname.includes('/faqs')) {
@@ -404,7 +302,7 @@ const SEOHead = ({
       dbOverride?.canonical_url ||
       canonical ||
       `${siteOrigin}${cleanPath}`;
-    const finalOgImage = toAbsoluteMetaUrl(dbOverride?.og_image || ogImage, siteOrigin);
+    const finalOgImage = fromServer?.image || toAbsoluteMetaUrl(dbOverride?.og_image || ogImage, siteOrigin);
     
     // Enhanced keywords with Kenya-specific terms
     let enhancedKeywords = dbOverride?.keywords || keywords || "";
@@ -554,7 +452,7 @@ const SEOHead = ({
       scriptTag.setAttribute("data-jsonld", "seohead");
       document.head.appendChild(scriptTag);
     }
-    scriptTag.textContent = JSON.stringify(jsonLd);
+    scriptTag.textContent = fromServer && servedSchema ? servedSchema : JSON.stringify(jsonLd);
 
     // Preconnect to important domains
     const preconnectDomains = [

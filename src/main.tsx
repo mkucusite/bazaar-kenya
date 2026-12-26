@@ -2,10 +2,6 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 
-// Remove SEO fallback once React hydrates
-const seoFallback = document.getElementById("seo-fallback");
-if (seoFallback) seoFallback.remove();
-
 // SEO: prevent service-worker registration for crawlers / preview iframes.
 // Googlebot rendering was failing on registerSW.js — kill it for bots.
 const ua = navigator.userAgent || "";

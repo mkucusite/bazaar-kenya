@@ -8,6 +8,10 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 
 const port = Number(process.argv[2] || 5199);
+// Crawler pages wrap the app that was just built, not the one that is live.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) =>
+  String(url).endsWith("/index.html") ? new Response(await readFile("dist/index.html")) : realFetch(url, init);
 const load = async (name) => {
   const outfile = join(tmpdir(), `kenyaadverts-${name}-${process.pid}.mjs`);
   await build({ entryPoints: [`api/${name}.ts`], outfile, bundle: true, platform: "node", format: "esm", logLevel: "error" });

@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
+import { digitalSchema } from "@/lib/item-seo";
 import PayDialog from "@/components/PayDialog";
 import ShareButtons from "@/components/ShareButtons";
 import { Button } from "@/components/ui/button";
@@ -180,41 +181,7 @@ const DigitalProductPage = () => {
         }
         canonical={canonical}
         ogImage={images[0] || undefined}
-        structuredData={{
-          "@context": "https://schema.org",
-          "@type": "Product",
-          name: product.title,
-          description: product.short_description || product.description?.slice(0, 200) || "",
-          image: images.length ? images : undefined,
-          category: product.category || "Digital Product",
-          sku: product.id,
-          brand: {
-            "@type": "Brand",
-            name: product.seller_name || "KenyaAdvert",
-          },
-          offers: {
-            "@type": "Offer",
-            price: Number(product.price) || 0,
-            priceCurrency: "KES",
-            availability: "https://schema.org/InStock",
-            url: canonical,
-            hasMerchantReturnPolicy: {
-              "@type": "MerchantReturnPolicy",
-              applicableCountry: "KE",
-              returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
-            },
-            shippingDetails: {
-              "@type": "OfferShippingDetails",
-              shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "KES" },
-              shippingDestination: { "@type": "DefinedRegion", addressCountry: "KE" },
-              deliveryTime: {
-                "@type": "ShippingDeliveryTime",
-                handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "DAY" },
-                transitTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 0, unitCode: "DAY" },
-              },
-            },
-          },
-        }}
+        structuredData={{ "@context": "https://schema.org", ...digitalSchema(product, canonical) }}
       />
       <Navbar />
       <main className="container-app py-5 md:py-8">

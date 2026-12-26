@@ -1,4 +1,4 @@
-import { normaliseUrl, stripHtml, type DirectoryKind, type DirectoryProfile } from "@/lib/directory";
+import { normaliseUrl, stripHtml, type DirectoryKind, type DirectoryProfile } from "./directory.js";
 
 const BUSINESS_TYPES: Partial<Record<DirectoryKind, string>> = {
   doctor: "Physician", developer: "ProfessionalService", wellness: "HealthAndBeautyBusiness", hotel: "LodgingBusiness", vehicle: "AutoRental",

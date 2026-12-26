@@ -6,7 +6,7 @@
  * This file gives each vertical the right verbs so headers, CTAs and
  * the global Sell button always say the thing that matches the page.
  */
-import type { DirectoryKind } from "@/lib/directory";
+import type { DirectoryKind } from "./directory.js";
 
 export interface IntentConfig {
   /** what the visitor wants to do */
