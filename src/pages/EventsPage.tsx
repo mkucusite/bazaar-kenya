@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { format } from "date-fns";
-import EmptyState from "@/components/EmptyState";
+import FirstListing from "@/components/FirstListing";
+import OtherServices from "@/components/OtherServices";
 import FilterPills from "@/components/FilterPills";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -92,17 +93,17 @@ const EventsPage = () => {
             {Array.from({ length: 4 }).map((_, i) => <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-muted" />)}
           </div>
         ) : events.length === 0 ? (
-          <EmptyState
+          <FirstListing
             title={filter === "upcoming" ? "No events coming up yet" : "No events here"}
             line="Hosting something? Put it here free, and people can reserve a place online."
-            action={{ to: "/events/new", label: "Host an event" }}
-          />
+            action={{ to: "/events/new", label: "Host an event" }} points={["Free to list","People reserve or buy a ticket online","See who is coming in My events"]} />
         ) : (
           <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {events.map((e) => <EventCard key={e.id} event={e} />)}
           </div>
         )}
       </main>
+      <OtherServices title="More on KenyaAdvert" />
       <Footer />
     </div>
   );

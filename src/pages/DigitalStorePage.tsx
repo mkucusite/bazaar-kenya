@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, Search } from "lucide-react";
-import EmptyState from "@/components/EmptyState";
+import FirstListing from "@/components/FirstListing";
+import OtherServices from "@/components/OtherServices";
 import FilterPills from "@/components/FilterPills";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -77,11 +78,10 @@ const DigitalStorePage = () => {
             {Array.from({ length: 4 }).map((_, i) => <div key={i} className="aspect-square animate-pulse rounded-2xl bg-muted" />)}
           </div>
         ) : filtered.length === 0 ? (
-          <EmptyState
+          <FirstListing
             title={products.length ? "Nothing matches that" : "The store is open for its first product"}
             line={products.length ? "Try another word or category." : "Upload a file once and sell it again and again. Buyers pay with M-Pesa."}
-            action={{ to: "/digital-store/new", label: "Sell a digital product" }}
-          />
+            action={{ to: "/digital-store/new", label: "Sell a digital product" }} points={["Sell software, e-books, courses or templates","Buyers pay with M-Pesa","We check each product before it goes up"]} />
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-5 xl:grid-cols-4">
             {filtered.map((p) => (
@@ -101,6 +101,7 @@ const DigitalStorePage = () => {
           </div>
         )}
       </main>
+      <OtherServices title="More on KenyaAdvert" />
       <Footer />
     </div>
   );

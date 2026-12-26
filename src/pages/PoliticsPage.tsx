@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import EmptyState from "@/components/EmptyState";
+import FirstListing from "@/components/FirstListing";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import PageHeader from "@/components/PageHeader";
@@ -158,7 +158,7 @@ const PoliticsPage = () => {
             {loading ? (
               <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
             ) : candidates.length === 0 ? (
-              <EmptyState title="Running in 2027?" line="Put up your poster, your promises and your contacts on one page that supporters can share." action={{ to: "/politics/new", label: "Post your campaign" }} />
+              <FirstListing title="Running in 2027?" line="Put up your poster, your promises and your contacts on one page that supporters can share." action={{ to: "/politics/new", label: "Post your campaign" }} points={["Your own page with photos and a slogan","Your promises, listed clearly","Contacts supporters can call"]} />
             ) : (
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-5 lg:grid-cols-4">
                 {candidates.map((c) => <CandidateCard key={c.id} c={c} />)}

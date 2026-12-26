@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import EmptyState from "@/components/EmptyState";
+import FirstListing from "@/components/FirstListing";
+import OtherServices from "@/components/OtherServices";
 import FilterPills from "@/components/FilterPills";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -69,7 +70,7 @@ const BannersPage = () => {
             {["h-80", "h-56", "h-64", "h-72"].map((h) => <div key={h} className={`mb-5 break-inside-avoid animate-pulse rounded-2xl bg-muted ${h}`} />)}
           </div>
         ) : banners.length === 0 ? (
-          <EmptyState title="No banners here yet" line="Have a poster for your shop, launch or cause? Upload it and share it anywhere with one link." action={{ to: "/banners/new", label: "Post a banner" }} />
+          <FirstListing title="No banners here yet" line="Have a poster for your shop, launch or cause? Upload it and share it anywhere with one link." action={{ to: "/banners/new", label: "Post a banner" }} points={["Your first business banner is free","The whole poster shows, never cropped","One link to share on WhatsApp and Facebook"]} />
         ) : (
           <div className="columns-2 gap-5 md:columns-3 xl:columns-4">
             {banners.map((b) => (
@@ -86,6 +87,7 @@ const BannersPage = () => {
           Want your banner on the homepage or beside search results? <Link to="/advertise" className="font-bold text-primary hover:underline">See paid placements</Link>. Running for office? <Link to="/politics" className="font-bold text-primary hover:underline">Campaign banners are under Politics</Link>.
         </p>
       </main>
+      <OtherServices title="More on KenyaAdvert" />
       <Footer />
     </div>
   );
