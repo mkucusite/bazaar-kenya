@@ -15,7 +15,7 @@ const NotFound = () => {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <SEOHead title="Page Not Found — KenyaAdvert" description="The page you're looking for doesn't exist. Browse ads or return home." />
+      <SEOHead title="Page Not Found — KenyaAdvert" description="The page you're looking for doesn't exist. Browse ads or return home." robots="noindex, follow" />
       <Navbar />
       <main className="flex-1 flex items-center justify-center px-4 py-20">
         <div className="text-center max-w-md">

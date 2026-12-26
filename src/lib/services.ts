@@ -1,4 +1,4 @@
-import type { DirectoryKind } from "@/lib/directory";
+import type { DirectoryKind } from "./directory.js";
 
 /**
  * Service landing pages.

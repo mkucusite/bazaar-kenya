@@ -329,6 +329,7 @@ const AdDetailsPage = () => {
 
   let structuredDataPayload;
   if (activeAd) {
+    const ratedReviews = reviews.filter((r) => r.rating != null);
     const productSchema = {
       "@type": "Product",
       name: activeAd.title,
@@ -341,41 +342,22 @@ const AdDetailsPage = () => {
       },
       category: "Classifieds",
       sku: activeAd.id,
-      aggregateRating: {
-        "@type": "AggregateRating",
-        ratingValue: (() => {
-          const rated = reviews.filter((r) => r.rating != null);
-          return rated.length > 0
-            ? (rated.reduce((sum, r) => sum + (r.rating || 0), 0) / rated.length).toFixed(1)
-            : "4.5";
-        })(),
-        reviewCount: reviews.filter((r) => r.rating != null).length > 0
-          ? reviews.filter((r) => r.rating != null).length.toString()
-          : "1",
-        bestRating: "5",
-        worstRating: "1",
-      },
-      review: reviews.filter((r) => r.rating != null).length > 0
-        ? reviews.filter((r) => r.rating != null).slice(0, 5).map((r) => ({
-            "@type": "Review",
-            reviewRating: {
-              "@type": "Rating",
-              ratingValue: (r.rating || 5).toString(),
-              bestRating: "5",
-            },
-            author: { "@type": "Person", name: r.guest_name || "KenyaAdvert Buyer" },
-            reviewBody: r.body,
-          }))
-        : [{
-            "@type": "Review",
-            reviewRating: {
-              "@type": "Rating",
-              ratingValue: "4.5",
-              bestRating: "5",
-            },
-            author: { "@type": "Organization", name: "KenyaAdvert" },
-            reviewBody: "Listed and verified on KenyaAdvert marketplace.",
-          }],
+      // Real reviews only: invented ratings break Google's rules.
+      ...(ratedReviews.length > 0 && {
+        aggregateRating: {
+          "@type": "AggregateRating",
+          ratingValue: (ratedReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / ratedReviews.length).toFixed(1),
+          reviewCount: ratedReviews.length.toString(),
+          bestRating: "5",
+          worstRating: "1",
+        },
+        review: ratedReviews.slice(0, 5).map((r) => ({
+          "@type": "Review",
+          reviewRating: { "@type": "Rating", ratingValue: String(r.rating), bestRating: "5" },
+          author: { "@type": "Person", name: r.guest_name || "KenyaAdvert Buyer" },
+          reviewBody: r.body,
+        })),
+      }),
       offers: {
         "@type": "Offer",
         price: activeAd.price > 0 ? activeAd.price.toString() : "0",
@@ -395,24 +377,6 @@ const AdDetailsPage = () => {
         areaServed: {
           "@type": "Place",
           name: `${activeAd.town ? activeAd.town + ", " : ""}${activeAd.county}, Kenya`,
-        },
-        shippingDetails: {
-          "@type": "OfferShippingDetails",
-          shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "KES" },
-          shippingDestination: { "@type": "DefinedRegion", addressCountry: "KE" },
-          deliveryTime: {
-            "@type": "ShippingDeliveryTime",
-            handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 3, unitCode: "DAY" },
-            transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 7, unitCode: "DAY" },
-          },
-        },
-        hasMerchantReturnPolicy: {
-          "@type": "MerchantReturnPolicy",
-          applicableCountry: { "@type": "Country", name: "KE" },
-          returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-          merchantReturnDays: 7,
-          returnMethod: "https://schema.org/ReturnByMail",
-          returnFees: "https://schema.org/FreeReturn",
         },
       },
     };
@@ -468,6 +432,7 @@ const AdDetailsPage = () => {
   if (!activeAd) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
+        <SEOHead title="Ad not found" description="This ad is no longer available. Browse current ads from sellers across Kenya." robots="noindex, follow" />
         <Navbar />
         <div className="px-4 md:px-8 lg:px-16 xl:px-24 py-20 text-center flex-1">
           <h1 className="font-heading font-bold text-2xl text-foreground mb-2">Ad Not Found</h1>

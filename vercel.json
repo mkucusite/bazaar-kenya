@@ -1,4 +1,17 @@
 {
+  "regions": [
+    "lhr1"
+  ],
+  "functions": {
+    "api/render.ts": {
+      "includeFiles": "src/data/politicians.json",
+      "maxDuration": 40
+    },
+    "api/sitemap.ts": {
+      "includeFiles": "src/data/politicians.json",
+      "maxDuration": 60
+    }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -151,8 +164,14 @@
     }
   ],
   "rewrites": [
-    { "source": "/sitemap.xml", "destination": "/api/sitemap?type=index" },
-    { "source": "/sitemap-:name.xml", "destination": "/api/sitemap?type=:name" },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap?type=index"
+    },
+    {
+      "source": "/sitemap-:name.xml",
+      "destination": "/api/sitemap?type=:name"
+    },
     {
       "source": "/((?!api|_next|share/|og/|favicon\\.ico|favicon\\.png|robots\\.txt|sitemap\\.xml|sitemap-static\\.xml|sitemap-listings\\.xml|sitemap-blog\\.xml|sitemap-categories\\.xml|sitemap-events\\.xml|sitemap-banners\\.xml|sitemap-politics\\.xml|sitemap-elections\\.xml|sitemap-campaigns\\.xml|sitemap-business\\.xml|sitemap-parties\\.xml|sitemap-listings-index\\.xml|sitemap-listings-[^/]*\\.xml|sitemap-digital\\.xml|sitemap-[a-z-]+\\.xml|sitemap-directory\\.xml|sitemap-politicians\\.xml|llms\\.txt|og-image\\.png|pwa-icon-192\\.png|pwa-icon-512\\.png|placeholder\\.svg).*)",
       "destination": "/index.html"

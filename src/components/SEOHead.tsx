@@ -158,64 +158,20 @@ const generateStructuredData = (props: SEOHeadProps, pathname: string) => {
         seller: {
           "@type": "Organization",
           name: props.businessName || "KenyaAdvert Seller"
-        },
-        shippingDetails: {
-          "@type": "OfferShippingDetails",
-          shippingRate: {
-            "@type": "MonetaryAmount",
-            value: "0",
-            currency: "KES"
-          },
-          shippingDestination: {
-            "@type": "DefinedRegion",
-            addressCountry: "KE"
-          },
-          deliveryTime: {
-            "@type": "ShippingDeliveryTime",
-            handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 3, unitCode: "DAY" },
-            transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 7, unitCode: "DAY" }
-          }
-        },
-        hasMerchantReturnPolicy: {
-          "@type": "MerchantReturnPolicy",
-          applicableCountry: {
-            "@type": "Country",
-            name: "KE"
-          },
-          returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-          merchantReturnDays: 7,
-          returnMethod: "https://schema.org/ReturnByMail",
-          returnFees: "https://schema.org/FreeReturn"
         }
       }
     };
 
-    // Always include aggregateRating + review (Google requires these for Product rich results).
-    // Use real review data when available; otherwise fall back to a neutral marketplace default
-    // so listings remain eligible for rich snippets even before they receive their first review.
-    productSchema["aggregateRating"] = {
-      "@type": "AggregateRating",
-      ratingValue: props.rating ? props.rating.toString() : "4.6",
-      reviewCount: props.reviewCount ? props.reviewCount.toString() : "1",
-      bestRating: "5",
-      worstRating: "1"
-    };
-
-    productSchema["review"] = [{
-      "@type": "Review",
-      reviewRating: {
-        "@type": "Rating",
-        ratingValue: props.rating ? props.rating.toString() : "5",
+    // Only real reviews may appear here: invented ratings break Google's rules.
+    if (props.rating && props.reviewCount) {
+      productSchema["aggregateRating"] = {
+        "@type": "AggregateRating",
+        ratingValue: props.rating.toString(),
+        reviewCount: props.reviewCount.toString(),
         bestRating: "5",
         worstRating: "1"
-      },
-      author: {
-        "@type": "Organization",
-        name: "KenyaAdvert"
-      },
-      reviewBody: `${props.title} — listed and verified on KenyaAdvert, Kenya's trusted classifieds marketplace.`,
-      datePublished: new Date().toISOString().split("T")[0]
-    }];
+      };
+    }
 
     schemas.push(productSchema);
   }
@@ -358,6 +314,14 @@ const SEOHead = ({
       const adMatch = pathname.match(/^\/ads\/([0-9a-f-]+)/i);
       if (adMatch?.[1]) keys.push(`/ads/${adMatch[1]}`);
 
+      // Saved settings describe the plain page ("/search"), not its filtered versions
+      // ("/search?category=Vehicles"), which need titles of their own.
+      const filters = new URLSearchParams(location.search);
+      if (filters.has("category") || filters.has("county")) {
+        setDbOverride(null);
+        return;
+      }
+
       const { data } = await supabase
         .from("seo_settings" as any)
         .select("page_slug,meta_title,meta_description,canonical_url,og_image,keywords,robots")
@@ -375,7 +339,7 @@ const SEOHead = ({
     return () => {
       mounted = false;
     };
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const siteOrigin = "https://www.kenyaadverts.com";
@@ -414,7 +378,9 @@ const SEOHead = ({
       return out;
     };
     const rawFullTitle = location.pathname === "/" ? finalTitle : stripBrandSuffix(finalTitle);
-    const fullTitle = truncateTitle(rawFullTitle);
+    const fullTitle = (window as any).__PAGE_SEO__?.path === location.pathname + location.search
+      ? (window as any).__PAGE_SEO__.title
+      : truncateTitle(rawFullTitle);
     
     const isAdPage = location.pathname.includes('/ads/');
     const isEventPage = location.pathname.includes('/events/');
@@ -425,9 +391,16 @@ const SEOHead = ({
     const descSuffix = isAdPage ? "— Listed on KenyaAdverts.com" : isEventPage ? "— Find events on KenyaAdverts.com" : isBlogPage ? "— KenyaAdverts Blog" : "Browse trusted listings on KenyaAdverts.com.";
     let enhancedDesc = ensureDescLength(cleanMetaDescription(dbOverride?.meta_description || description, fallbackDesc), descSuffix);
 
+    // /api/render already decided the title, main address and indexability of the page a
+    // crawler landed on (e.g. a copied ad points at the original); keep its answer.
+    const served = (window as any).__PAGE_SEO__;
+    const fromServer = served?.path === location.pathname + location.search ? served : null;
+    if (fromServer) enhancedDesc = fromServer.description;
+
     // ---- Canonical: ALWAYS strip query params unless caller passed an explicit canonical ----
     const cleanPath = normalizePath(location.pathname);
     const finalCanonical =
+      fromServer?.canonical ||
       dbOverride?.canonical_url ||
       canonical ||
       `${siteOrigin}${cleanPath}`;
@@ -475,7 +448,7 @@ const SEOHead = ({
       : (hasQuery && /^\/search/.test(cleanPath))
         ? "noindex, follow"
         : null;
-    const finalRobots = dbOverride?.robots || robots || autoRobots || "index, follow, max-image-preview:large, max-snippet:-1";
+    const finalRobots = fromServer?.robots || dbOverride?.robots || robots || autoRobots || "index, follow, max-image-preview:large, max-snippet:-1";
 
 
     document.title = fullTitle;
@@ -601,7 +574,7 @@ const SEOHead = ({
       }
     });
 
-  }, [title, description, canonical, ogImage, keywords, dbOverride, location.pathname, structuredData, author, category, price, rating, reviewCount, adLocation, businessName, phone, condition, brand, robots]);
+  }, [title, description, canonical, ogImage, keywords, dbOverride, location.pathname, location.search, structuredData, author, category, price, rating, reviewCount, adLocation, businessName, phone, condition, brand, robots]);
 
   return null;
 };

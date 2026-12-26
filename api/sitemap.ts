@@ -1,147 +1,98 @@
-// Self-contained dynamic sitemap (runs on the site host, reads the live database).
-import { POLITICIAN_SLUGS } from "./_politician-slugs.js";
+// Live sitemaps. Only addresses that exist, have content, and are the main copy
+// are listed; anything else teaches Google to distrust the whole file.
+import { COUNTIES, DIRECTORY_PATHS, LIVE_ADS, SITE, allRows, findCounty, looseKey, mainCopies, politicians, slugify } from "./_seo-data.js";
+import { SERVICE_TOPICS } from "../src/lib/services.js";
+import { ASPIRANTS } from "../src/data/elections2027.js";
 
-const SITE = "https://www.kenyaadverts.com";
-const SB_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "https://ygwtyyitntauqdghykuf.supabase.co";
-const SB_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlnd3R5eWl0bnRhdXFkZ2h5a3VmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkwNjcyODgsImV4cCI6MjEwNDY0MzI4OH0.uWY1fvA9khbEXtSfPU4ulUXu09IaJL9SYKgal-X_hNc";
 const PAGE = 5000;
+type U = { loc: string; lastmod?: string };
 
-type U = { loc: string; lastmod?: string; changefreq?: string; priority?: number };
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/'/g, "&apos;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const day = (v?: string | null) => { if (!v) return undefined; const d = new Date(v); return isNaN(+d) ? undefined : d.toISOString().slice(0, 10); };
-const slugify = (t: string) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 90) || "listing";
-const cslug = (c: string) => c.toLowerCase().replace(/\s+/g, "-").replace(/'/g, "");
+const day = (v?: string | null) => { const d = new Date(v || ""); return isNaN(+d) ? undefined : d.toISOString().slice(0, 10); };
+const entry = (tag: string, u: U) => `  <${tag}><loc>${esc(SITE + u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}</${tag}>`;
+const urlset = (urls: U[]) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => entry("url", u)).join("\n")}\n</urlset>`;
+const index = (names: string[]) => `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${names.map((n) => entry("sitemap", { loc: `/sitemap-${n}.xml` })).join("\n")}\n</sitemapindex>`;
 
-const urlset = (urls: U[]) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}${u.changefreq ? `<changefreq>${u.changefreq}</changefreq>` : ""}${u.priority !== undefined ? `<priority>${u.priority.toFixed(1)}</priority>` : ""}</url>`)
-    .join("\n")}\n</urlset>`;
-const index = (locs: { loc: string; lastmod?: string }[]) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locs
-    .map((e) => `  <sitemap><loc>${esc(e.loc)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ""}</sitemap>`)
-    .join("\n")}\n</sitemapindex>`;
+const mainAds = async () => {
+  const ads = await allRows(`${LIVE_ADS}&select=slug,title,description,images,created_at,updated_at,county,category_id&order=created_at.desc,slug.asc`, 50000);
+  const copies = mainCopies(ads);
+  return { ads, main: ads.filter((a) => a.slug && copies.get(a.slug) === a) };
+};
+const published = (table: string, extra = "") => allRows(`${table}?is_published=eq.true${extra}&select=slug,updated_at,created_at`);
+const dated = (prefix: string, list: any[]): U[] => list.filter((r) => r.slug).map((r) => ({ loc: `${prefix}/${r.slug}`, lastmod: day(r.updated_at || r.created_at) }));
 
-async function q(path: string, range?: [number, number], count = false): Promise<{ rows: any[]; total: number }> {
-  const headers: Record<string, string> = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
-  if (range) headers.Range = `${range[0]}-${range[1]}`;
-  if (count) headers.Prefer = "count=exact";
-  try {
-    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers });
-    if (!r.ok) return { rows: [], total: 0 };
-    const total = Number((r.headers.get("content-range") || "").split("/")[1]) || 0;
-    return { rows: await r.json(), total };
-  } catch { return { rows: [], total: 0 }; }
-}
-async function all(path: string, max = 20000) {
-  const out: any[] = [];
-  for (let f = 0; f < max; f += 1000) {
-    const { rows } = await q(path, [f, f + 999]);
-    out.push(...rows);
-    if (rows.length < 1000) break;
+export async function build(type: string): Promise<string | null> {
+  if (type === "index") return index(["pages", "categories", "listings-p1", "directory", "content", "politicians", "places"]);
+
+  const listing = /^listings(?:-p(\d+))?$/.exec(type);
+  if (listing) {
+    const page = Math.max(1, Number(listing[1] || 1));
+    const { main } = await mainAds();
+    return urlset(dated("/ads", main.slice((page - 1) * PAGE, page * PAGE)));
   }
-  return out;
-}
-
-const COUNTIES = ["Mombasa","Kwale","Kilifi","Tana River","Lamu","Taita-Taveta","Garissa","Wajir","Mandera","Marsabit","Isiolo","Meru","Tharaka-Nithi","Embu","Kitui","Machakos","Makueni","Nyandarua","Nyeri","Kirinyaga","Murang'a","Kiambu","Turkana","West Pokot","Samburu","Trans-Nzoia","Baringo","Uasin Gishu","Elgeyo-Marakwet","Nandi","Laikipia","Nakuru","Narok","Kajiado","Kericho","Bomet","Kakamega","Vihiga","Bungoma","Busia","Siaya","Kisumu","Homa Bay","Migori","Kisii","Nyamira","Nairobi"];
-const DIR: Record<string, string> = { doctor: "doctors", developer: "developers", wellness: "wellness", job: "jobs", hotel: "hotels", vehicle: "vehicles", tour: "tours", restaurant: "restaurants", salon: "salons", school: "schools", fitness: "gyms", artisan: "artisans", "event-service": "event-services" };
-const ADS = "ads?status=eq.active&is_listed=eq.true&is_hidden_by_report=eq.false";
-const POS = ["Governor", "Senator", "MP", "Women Rep", "MCA"];
-
-async function build(type: string): Promise<string> {
-  const today = new Date().toISOString().slice(0, 10);
-  if (type === "index")
-    return index(["pages", "marketplace", "directory", "content", "politics", "places"].map((s) => ({ loc: `${SITE}/sitemap-${s}.xml`, lastmod: today })));
-
-  if (type === "marketplace") {
-    const { total } = await q(`${ADS}&select=id`, [0, 0], true);
-    const pages = Math.max(1, Math.ceil(total / PAGE));
-    return index([{ loc: `${SITE}/sitemap-categories.xml` }, ...Array.from({ length: pages }, (_, i) => ({ loc: `${SITE}/sitemap-listings-p${i + 1}.xml`, lastmod: today }))]);
-  }
-  const lp = /^listings(?:-p(\d+))?$/.exec(type);
-  if (lp) {
-    const p = Math.max(1, Number(lp[1] || 1));
-    const rows: any[] = [];
-    for (let o = (p - 1) * PAGE; o < p * PAGE; o += 1000) {
-      const { rows: r } = await q(`${ADS}&select=slug,title,updated_at,created_at&order=created_at.desc`, [o, o + 999]);
-      rows.push(...r);
-      if (r.length < 1000) break;
-    }
-    return urlset(rows.map((a) => ({ loc: `${SITE}/ads/${a.slug || slugify(a.title)}`, lastmod: day(a.updated_at || a.created_at), changefreq: "weekly", priority: 0.7 })));
-  }
+  if (type === "marketplace") return index(["categories", "listings-p1"]);
   if (type === "categories") {
-    const cats = await all("categories?select=name", 2000);
+    const [cats, { main }] = await Promise.all([allRows("categories?select=id,name"), mainAds()]);
     const urls: U[] = [];
-    cats.forEach((c) => {
-      urls.push({ loc: `${SITE}/search?category=${encodeURIComponent(c.name)}`, changefreq: "daily", priority: 0.8 });
-      COUNTIES.forEach((k) => urls.push({ loc: `${SITE}/search?category=${encodeURIComponent(c.name)}&county=${encodeURIComponent(k)}`, changefreq: "weekly", priority: 0.5 }));
-    });
-    return urlset(urls);
-  }
-  if (type === "directory")
-    return index(Object.values(DIR).map((p) => ({ loc: `${SITE}/sitemap-directory-${p}.xml`, lastmod: today })));
-  const dm = /^directory-(.+)$/.exec(type);
-  if (dm) {
-    const kind = Object.keys(DIR).find((k) => DIR[k] === dm[1]);
-    const urls: U[] = [{ loc: `${SITE}/${dm[1]}`, changefreq: "daily", priority: 0.8 }];
-    if (kind) {
-      const rows = await all(`directory_profiles?is_published=eq.true&kind=eq.${encodeURIComponent(kind)}&select=slug,county,updated_at,created_at`);
-      const counties = new Set<string>();
-      rows.forEach((d) => { if (d.slug) urls.push({ loc: `${SITE}/${dm[1]}/${d.slug}`, lastmod: day(d.updated_at || d.created_at), changefreq: "weekly", priority: 0.7 }); if (d.county) counties.add(d.county); });
-      counties.forEach((c) => urls.push({ loc: `${SITE}/${dm[1]}?county=${encodeURIComponent(c)}`, changefreq: "weekly", priority: 0.5 }));
+    for (const c of cats) {
+      const inCategory = main.filter((a) => a.category_id === c.id);
+      if (!inCategory.length) continue;
+      const base = `/search?category=${encodeURIComponent(c.name)}`;
+      urls.push({ loc: base });
+      // A county page needs a few ads of its own to be worth showing in search.
+      for (const county of COUNTIES) if (inCategory.filter((a) => a.county === county).length >= 3) urls.push({ loc: `${base}&county=${encodeURIComponent(county)}` });
     }
     return urlset(urls);
   }
-  if (type === "content") return index(["blog", "events", "digital", "banners"].map((s) => ({ loc: `${SITE}/sitemap-${s}.xml`, lastmod: today })));
-  if (type === "blog") {
-    const r = await all("blog_posts?is_published=eq.true&select=slug,updated_at,created_at");
-    return urlset([{ loc: `${SITE}/blog`, changefreq: "daily", priority: 0.8 }, ...r.filter((p) => p.slug).map((p) => ({ loc: `${SITE}/blog/${p.slug}`, lastmod: day(p.updated_at || p.created_at), changefreq: "monthly", priority: 0.7 }))]);
+  if (type === "directory") {
+    const all = await allRows("directory_profiles?is_published=eq.true&select=slug,kind,updated_at,created_at");
+    return urlset(Object.entries(DIRECTORY_PATHS).flatMap(([kind, path]) => {
+      const list = all.filter((p) => p.kind === kind);
+      return list.length ? [{ loc: `/${path}` }, ...dated(`/${path}`, list)] : [];
+    }));
   }
-  if (type === "events") {
-    const r = await all("events?is_published=eq.true&select=slug,updated_at,created_at");
-    return urlset([{ loc: `${SITE}/events`, changefreq: "daily", priority: 0.8 }, ...r.filter((e) => e.slug).map((e) => ({ loc: `${SITE}/events/${e.slug}`, lastmod: day(e.updated_at || e.created_at), changefreq: "daily", priority: 0.7 }))]);
+  if (type === "content") {
+    const [blog, events, digital, banners] = await Promise.all([
+      published("blog_posts"),
+      published("events", "&is_hidden_by_report=eq.false"),
+      published("digital_products"),
+      allRows("banner_campaigns?status=eq.active&is_hidden_by_report=eq.false&select=id,slug,category,updated_at,created_at"),
+    ]);
+    return urlset([
+      ...dated("/blog", blog), ...dated("/events", events), ...dated("/digital-store", digital),
+      ...banners.map((b) => ({ loc: `/${b.category === "politician" ? "politics" : "banners"}/${b.slug || b.id}`, lastmod: day(b.updated_at || b.created_at) })),
+    ]);
   }
-  if (type === "digital") {
-    const r = await all("digital_products?is_published=eq.true&select=slug,updated_at,created_at");
-    return urlset([{ loc: `${SITE}/digital-store`, changefreq: "daily", priority: 0.8 }, ...r.filter((p) => p.slug).map((p) => ({ loc: `${SITE}/digital-store/${p.slug}`, lastmod: day(p.updated_at || p.created_at), changefreq: "weekly", priority: 0.7 }))]);
+  if (type === "politicians") return urlset(politicians().map((p) => ({ loc: `/politicians/${p.slug}` })));
+  if (type === "places") {
+    const profiled = new Set(politicians().map((p) => looseKey(p.county || "")));
+    const seats = Object.entries(ASPIRANTS).flatMap(([name, positions]) => {
+      const county = findCounty(name);
+      if (!county) return [];
+      return Object.entries(positions).filter(([, people]) => people?.length).flatMap(([pos, people]) => [
+        { loc: `/seats/${slugify(county)}/${pos}` },
+        ...people!.map((a) => ({ loc: `/candidates/${slugify(county)}/${pos}/${slugify(a.name)}` })),
+      ]);
+    });
+    return urlset([...COUNTIES.filter((c) => profiled.has(looseKey(c))).map((c) => ({ loc: `/counties/${slugify(c)}` })), ...seats]);
   }
-  if (type === "banners") {
-    const r = await all("banner_campaigns?status=eq.active&select=id,slug,category,updated_at,created_at");
-    return urlset([{ loc: `${SITE}/banners`, changefreq: "daily", priority: 0.8 }, ...r.map((b) => ({ loc: `${SITE}${b.category === "politician" ? "/politics" : "/banners"}/${b.slug || b.id}`, lastmod: day(b.updated_at || b.created_at), changefreq: "weekly", priority: 0.6 }))]);
-  }
-  if (type === "politics") return index(["politicians", "seats"].map((s) => ({ loc: `${SITE}/sitemap-${s}.xml`, lastmod: today })));
-  if (type === "politicians") {
-    const urls: U[] = [{ loc: `${SITE}/politicians`, changefreq: "daily", priority: 0.9 }, { loc: `${SITE}/politics`, changefreq: "daily", priority: 0.8 }, { loc: `${SITE}/elections-2027`, changefreq: "daily", priority: 0.8 }];
-    (POLITICIAN_SLUGS as string[]).forEach((s) => urls.push({ loc: `${SITE}/politicians/${s}`, changefreq: "weekly", priority: 0.6 }));
-    return urlset(urls);
-  }
-  if (type === "seats") {
-    const urls: U[] = [];
-    COUNTIES.forEach((c) => POS.forEach((p) => urls.push({ loc: `${SITE}/seats/${cslug(c)}/${p.toLowerCase().replace(/\s+/g, "-")}`, changefreq: "weekly", priority: 0.5 })));
-    return urlset(urls);
-  }
-  if (type === "places") return urlset(COUNTIES.map((c) => ({ loc: `${SITE}/counties/${cslug(c)}`, changefreq: "daily", priority: 0.7 })));
-
-  // pages
-  const hubs = ["/search", "/events", "/blog", "/digital-store", "/banners", "/politics", "/politicians", "/services", "/advertise", ...Object.values(DIR).map((p) => `/${p}`)];
-  return urlset([
-    { loc: `${SITE}/`, changefreq: "hourly", priority: 1.0 },
-    ...hubs.map((h) => ({ loc: `${SITE}${h}`, changefreq: "daily", priority: 0.9 })),
-    ...["/about", "/faqs", "/terms", "/privacy", "/safety-tips", "/subscriptions", "/credits"].map((p) => ({ loc: `${SITE}${p}`, changefreq: "monthly", priority: 0.4 })),
-  ]);
+  if (type === "pages") return urlset(["/", "/search", "/events", "/blog", "/digital-store", "/politics", "/politicians", "/services", "/advertise", "/about", "/faqs", "/terms", "/privacy", "/safety-tips", ...SERVICE_TOPICS.map((s) => `/services/${s.slug}`)].map((loc) => ({ loc })));
+  return null;
 }
 
 export default async function handler(req: any, res: any) {
   const type = String(req.query?.type || "index").toLowerCase().replace(/[^a-z0-9-]/g, "");
   try {
     const body = await build(type);
+    if (!body) return res.status(404).send("Unknown sitemap");
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=604800");
-    res.status(200).send(body);
+    return res.status(200).send(body);
   } catch (e: any) {
-    res.setHeader("Content-Type", "application/xml; charset=utf-8");
-    res.status(200).send(urlset([{ loc: `${SITE}/`, priority: 1.0 }]));
+    // Never answer an outage with a short list: Google would read it as "everything else was removed".
+    console.error("sitemap failed:", type, e?.message);
+    res.setHeader("Retry-After", "600");
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).send("Sitemap temporarily unavailable");
   }
 }

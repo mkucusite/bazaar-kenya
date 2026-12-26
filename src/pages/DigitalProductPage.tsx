@@ -197,20 +197,6 @@ const DigitalProductPage = () => {
             "@type": "Brand",
             name: product.seller_name || "KenyaAdvert Store",
           },
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: "4.5",
-            reviewCount: "10",
-            bestRating: "5",
-            worstRating: "1",
-          },
-          review: [{
-            "@type": "Review",
-            reviewRating: { "@type": "Rating", ratingValue: "4.5", bestRating: "5", worstRating: "1" },
-            author: { "@type": "Person", name: "KenyaAdvert User" },
-            reviewBody: "Works perfectly. Clean download, easy to use.",
-            datePublished: new Date().toISOString().split("T")[0],
-          }],
           offers: {
             "@type": "Offer",
             price: Number(product.price) || 0,
