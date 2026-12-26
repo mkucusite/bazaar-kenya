@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
-import PromoNavigation from "@/components/PromoNavigation";
+import PageHeader from "@/components/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { initiatePayment, verifyPayment } from "@/lib/payments";
@@ -20,12 +20,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Check,
   CheckCircle2,
   Loader2,
-  BarChart3,
-  Users,
-  Star,
-  Upload,
   ArrowRight,
   ArrowLeft,
   ImageIcon,
@@ -39,48 +36,26 @@ const DEFAULT_PACKAGES = [
   {
     id: "basic_banner",
     configKey: "campaign_basic_banner_price",
-    name: "Basic Banner",
+    name: "Homepage banner",
     defaultPrice: 500,
-    icon: BarChart3,
     position: "homepage_top",
-    features: [
-      "Banner displayed on homepage",
-      "Visible on desktop and mobile",
-      "Up to 50,000 impressions",
-      "Link to your website or listing",
-      "Performance stats in dashboard",
-    ],
+    features: ["Your banner on the homepage", "Shows on phones and computers", "Links to your website or ad", "Views and clicks in My campaigns"],
   },
   {
     id: "featured_business",
     configKey: "campaign_featured_business_price",
-    name: "Featured Business",
+    name: "Search banner",
     defaultPrice: 1000,
-    icon: Star,
-    popular: true,
     position: "search_results",
-    features: [
-      "Everything in Basic Banner",
-      "Featured on search results",
-      "Gold star badge on profile",
-      "Priority placement",
-      "Monthly analytics",
-    ],
+    features: ["Your banner above search results", "Shows on phones and computers", "Links to your website or ad", "Views and clicks in My campaigns"],
   },
   {
     id: "category_sponsor",
     configKey: "campaign_category_sponsor_price",
-    name: "Category Sponsor",
+    name: "Category banner",
     defaultPrice: 2000,
-    icon: Users,
     position: "category_top",
-    features: [
-      "Everything in Featured Business",
-      "Exclusive sponsor of a category",
-      "Logo at top of category page",
-      "'Sponsored by' branding",
-      "All ads boosted in category",
-    ],
+    features: ["Your banner at the top of category pages", "Shows on phones and computers", "Links to your website or ad", "Views and clicks in My campaigns"],
   },
 ];
 
@@ -187,7 +162,7 @@ const AdvertisePage = () => {
   const handleSelectPackage = (pkgId: string) => {
     if (!user) {
       toast({ title: "Please sign in to create a campaign", variant: "destructive" });
-      navigate("/login");
+      navigate("/login?redirect=%2Fadvertise");
       return;
     }
     setSelectedPkg(pkgId);
@@ -338,70 +313,34 @@ const AdvertisePage = () => {
     <>
       <SEOHead
         title="Advertise With Us — KenyaAdvert"
-        description="Promote your business to thousands of Kenyan buyers with banner ads on KenyaAdvert."
+        description="Banner placements on KenyaAdvert: homepage, search results and category pages. Pay by M-Pesa."
         canonical="https://www.kenyaadverts.com/advertise"
         ogImage="https://www.kenyaadverts.com/og/og-post-ad.png"
       />
       <Navbar />
-      <main className="min-h-screen bg-background py-6 md:py-10">
+      <PageHeader title="Advertise with us" here="Advertise" line="Put your banner where buyers are already looking. Pay by M-Pesa and it runs for 30 days." />
+      <main className="min-h-screen bg-background py-8 md:py-12">
         <div className="container-app">
-          <PromoNavigation />
-
           {/* STEP 1: Package Selection */}
           {step === "package" && (
             <>
-              <div className="text-center mb-8">
-                <h1 className="text-3xl md:text-4xl font-heading font-bold text-foreground mb-2">Advertise on KenyaAdvert</h1>
-                <p className="text-muted-foreground max-w-2xl mx-auto">
-                  Listing your banner is <strong>free</strong>. These paid packages <strong>boost</strong> your reach with premium placement on the homepage, search results and category pages — guaranteed impressions and analytics.
-                </p>
-                <div className="mx-auto mt-5 grid max-w-3xl gap-3 text-left text-sm sm:grid-cols-3">
-                  <Link to="/advertise" className="rounded-xl border border-primary bg-primary/5 p-4">
-                    <p className="font-semibold text-primary">Boost (Paid)</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Premium placement, guaranteed impressions, analytics.</p>
-                  </Link>
-                  <Link to="/banners" className="rounded-xl border border-border bg-card p-4 hover:border-primary/40">
-                    <p className="font-semibold text-foreground">List a Banner (Free)</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Free public showcase page for your campaign or brand.</p>
-                  </Link>
-                  <Link to="/events" className="rounded-xl border border-border bg-card p-4 hover:border-primary/40">
-                    <p className="font-semibold text-foreground">Events (Free)</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Host events, sell tickets and collect RSVPs.</p>
-                  </Link>
-                </div>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+              <div className="grid gap-5 md:grid-cols-3">
                 {packages.map((p) => (
-                  <div
-                    key={p.id}
-                    className={`relative bg-card rounded-xl border p-6 flex flex-col ${p.popular ? "border-primary ring-2 ring-primary/20" : "border-border"}`}
-                  >
-                    {p.popular && (
-                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-xs font-semibold px-3 py-0.5 rounded-full">
-                        Most Popular
-                      </span>
-                    )}
-                    <p.icon className="w-8 h-8 text-primary mb-3" />
-                    <h3 className="text-lg font-semibold text-foreground">{p.name}</h3>
-                    <p className="text-2xl font-bold text-foreground mt-1 mb-4">{p.priceLabel}</p>
-                    <ul className="space-y-2 flex-1">
+                  <section key={p.id} className="flex flex-col rounded-2xl border border-border/70 bg-card p-6 md:p-7">
+                    <h2 className="font-heading text-xl font-bold text-foreground">{p.name}</h2>
+                    <p className="mt-1 font-heading text-[30px] font-bold tracking-tight text-foreground">KSh {p.price.toLocaleString()} <span className="text-base font-medium text-muted-foreground">for 30 days</span></p>
+                    <ul className="mt-4 flex-1 space-y-2.5">
                       {p.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-sm text-muted-foreground">
-                          <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
-                          {f}
-                        </li>
+                        <li key={f} className="flex items-start gap-2.5 text-[15px] text-foreground/85"><Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> {f}</li>
                       ))}
                     </ul>
-                    <Button
-                      className="mt-6 w-full"
-                      variant={p.popular ? "default" : "outline"}
-                      onClick={() => handleSelectPackage(p.id)}
-                    >
-                      Get Started
-                    </Button>
-                  </div>
+                    <Button className="mt-7 h-12 w-full rounded-xl text-base font-bold" onClick={() => handleSelectPackage(p.id)}>Choose {p.name}</Button>
+                  </section>
                 ))}
               </div>
+              <p className="mt-10 text-base text-muted-foreground">
+                Only need a page to share? <Link to="/banners/new" className="font-bold text-primary hover:underline">Post a banner free</Link>. Selling one item? <Link to="/post-ad" className="font-bold text-primary hover:underline">Post an ad</Link>.
+              </p>
             </>
           )}
 

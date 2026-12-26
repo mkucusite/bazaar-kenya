@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams, useNavigate, useParams } from "react-router-dom";
+import { useSearchParams, useParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdCard from "@/components/AdCard";
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/PageHeader";
 import SiteBanner from "@/components/SiteBanner";
 import { CATEGORIES, KENYA_COUNTIES, type Ad } from "@/data/mockData";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { SlidersHorizontal, X, Search, Loader2, Camera, PlusCircle, LayoutGrid, Rows3 } from "lucide-react";
 import { mapDbAdToCard, type DbAd } from "@/lib/ad-mappers";
-import { useAuth } from "@/contexts/AuthContext";
 import SuggestCategoryDialog from "@/components/SuggestCategoryDialog";
 import SubcategoryPanel from "@/components/search/SubcategoryPanel";
 import SEOHead from "@/components/SEOHead";
@@ -19,13 +20,13 @@ import { adVisibilityOr } from "@/lib/aiVisibility";
 const PAGE_SIZE = 60;
 const FETCH_LIMIT = 1000;
 
+const GRID = "grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-5";
+
 const toSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const SearchPage = () => {
   const [searchParams] = useSearchParams();
   const pathParams = useParams<{ category?: string; county?: string }>();
-  const navigate = useNavigate();
-  const { user } = useAuth();
   const query = searchParams.get("q") || "";
   const rawCat = searchParams.get("category") || pathParams.category || "";
   const rawCounty = searchParams.get("county") || pathParams.county || "";
@@ -172,11 +173,6 @@ const SearchPage = () => {
   }, [searchTerm, category, county, condition, minPrice, maxPrice, sortBy, badge, subcategory]);
 
   const filteredAds = useMemo(() => ads.slice(0, visibleCount), [ads, visibleCount]);
-  const premiumAds = useMemo(
-    () => ads.filter((a) => a.badge === "gold" || a.badge === "silver").slice(0, 8),
-    [ads],
-  );
-  const showPremiumStrip = !badge && premiumAds.length >= 4;
   const hasMoreAds = ads.length > visibleCount;
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -195,11 +191,11 @@ const SearchPage = () => {
   }, [hasMoreAds, loading, ads.length]);
 
 
-  const FilterPanel = () => (
+  const filterPanel = (
     <div className="space-y-5">
       <div>
-        <label className="text-xs font-semibold text-foreground mb-1.5 block uppercase tracking-wider">Category</label>
-        <select value={category} onChange={(e) => { setCategory(e.target.value); setSubcategory(""); }} className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm">
+        <label className="mb-1.5 block text-sm font-semibold text-foreground">Category</label>
+        <select value={category} onChange={(e) => { setCategory(e.target.value); setSubcategory(""); }} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px]">
           <option value="">All Categories</option>
           {CATEGORIES.map((c) => (
             <option key={c.name} value={c.name}>
@@ -209,8 +205,8 @@ const SearchPage = () => {
         </select>
       </div>
       <div>
-        <label className="text-xs font-semibold text-foreground mb-1.5 block uppercase tracking-wider">County</label>
-        <select value={county} onChange={(e) => setCounty(e.target.value)} className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm">
+        <label className="mb-1.5 block text-sm font-semibold text-foreground">County</label>
+        <select value={county} onChange={(e) => setCounty(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px]">
           <option value="">All Counties</option>
           {KENYA_COUNTIES.map((c) => (
             <option key={c} value={c}>
@@ -220,8 +216,8 @@ const SearchPage = () => {
         </select>
       </div>
       <div>
-        <label className="text-xs font-semibold text-foreground mb-1.5 block uppercase tracking-wider">Condition</label>
-        <select value={condition} onChange={(e) => setCondition(e.target.value)} className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm">
+        <label className="mb-1.5 block text-sm font-semibold text-foreground">Condition</label>
+        <select value={condition} onChange={(e) => setCondition(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px]">
           <option value="">Any</option>
           <option value="New">New</option>
           <option value="Used">Used</option>
@@ -229,8 +225,8 @@ const SearchPage = () => {
         </select>
       </div>
       <div>
-        <label className="text-xs font-semibold text-foreground mb-1.5 block uppercase tracking-wider">Boost</label>
-        <select value={badge} onChange={(e) => setBadge(e.target.value)} className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm">
+        <label className="mb-1.5 block text-sm font-semibold text-foreground">Boost</label>
+        <select value={badge} onChange={(e) => setBadge(e.target.value)} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px]">
           <option value="">All listings</option>
           <option value="gold">Gold</option>
           <option value="silver">Silver</option>
@@ -238,10 +234,10 @@ const SearchPage = () => {
         </select>
       </div>
       <div>
-        <label className="text-xs font-semibold text-foreground mb-1.5 block uppercase tracking-wider">Price Range</label>
+        <label className="mb-1.5 block text-sm font-semibold text-foreground">Price Range</label>
         <div className="flex gap-2">
-          <Input placeholder="Min" type="number" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="h-9" />
-          <Input placeholder="Max" type="number" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="h-9" />
+          <Input placeholder="Min" type="number" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="h-11 rounded-xl" />
+          <Input placeholder="Max" type="number" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="h-11 rounded-xl" />
         </div>
       </div>
       <Button
@@ -322,8 +318,16 @@ const SearchPage = () => {
       ? `Buy and sell ${category.toLowerCase()}${county ? ` in ${county}` : ""} on KenyaAdvert. Browse ${totalCount || ads.length}+ listings from trusted Kenyan sellers.`
       : `Browse free classified ads in Kenya on KenyaAdvert. Find cars, phones, property, jobs, services and electronics across all 47 counties.`);
 
+  const heading = searchTerm
+    ? `Results for "${searchTerm}"`
+    : category
+      ? `${category} in ${county || "Kenya"}`
+      : county
+        ? `Ads in ${county}`
+        : "Marketplace";
+
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="flex min-h-screen flex-col bg-background pb-16 md:pb-0">
       <SEOHead
         title={computedTitle}
         description={computedDesc}
@@ -333,68 +337,45 @@ const SearchPage = () => {
         keywords={`${category || "free classifieds"} Kenya, classified ads Kenya, ${category || "buy sell"} ${county || "Kenya"}, classifieds ${county || "all counties"}, KenyaAdvert, Jiji Kenya alternative, PigiaMe alternative, post free ads Kenya, browse ads Kenya, search listings Kenya, find deals Kenya, cheap ${category || "items"} Kenya, ${county || "Nairobi"} marketplace, online shopping Kenya, second hand ${category || "goods"}, used items Kenya, buy near me Kenya, sell fast Kenya, trusted sellers Kenya, verified ads Kenya, best deals Kenya, affordable prices Kenya, M-Pesa marketplace`}
       />
       <Navbar />
-      <SiteBanner position="search_results" className="container-app mt-4" />
-      <div className="container-app flex-1 py-8 xl:py-10">
-        <div className="mb-8 min-w-0 space-y-4 xl:space-y-5">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-            <div className="min-w-0">
-              <h1 className="font-heading text-2xl md:text-3xl xl:text-4xl text-foreground">{searchTerm ? `Results for "${searchTerm}"` : category ? `${category} in Kenya` : "Browse Ads"}</h1>
-              <p className="mt-1.5 text-sm xl:text-base text-muted-foreground">{(totalCount || ads.length).toLocaleString()} ads found • live search</p>
-              {catSeo && !searchTerm && (
-                <p className="mt-3 text-sm xl:text-base text-muted-foreground leading-relaxed max-w-4xl">
-                  {catSeo.intro}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="relative min-w-0">
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Live search listings..."
-              className="h-12 w-full rounded-xl pr-12 text-base"
-            />
-            <Search className="w-4 h-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2" />
-          </div>
-
-          <div className="grid w-full grid-cols-[1fr_auto] gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_minmax(0,160px)_auto_auto] xl:max-w-4xl">
-            <SuggestCategoryDialog triggerClassName="w-full min-w-0 justify-center" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="h-11 min-w-0 rounded-xl border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 max-[419px]:col-span-2"
-            >
-              <option value="latest">Latest</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="popular">Most Popular</option>
+      <SiteBanner position={category && !searchTerm ? "category_top" : "search_results"} className="container-app mt-4" />
+      <PageHeader
+        title={heading}
+        here={searchTerm ? "Search" : county && category ? county : category || county || "Marketplace"}
+        crumbs={[
+          ...(searchTerm || category || county ? [{ to: "/search", label: "Marketplace" }] : []),
+          ...(category && county && !searchTerm ? [{ to: `/category/${toSlug(category)}`, label: category }] : []),
+        ]}
+        line={(!searchTerm && catSeo?.intro) || "Browse by category or county, then call or WhatsApp the seller directly."}
+      />
+      <div className="container-app w-full flex-1 py-6 md:py-9">
+        <div className="mb-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="mr-auto w-full text-[15px] font-semibold text-foreground sm:w-auto">
+              {loading ? "Loading…" : `${(totalCount || ads.length).toLocaleString()} ${(totalCount || ads.length) === 1 ? "ad" : "ads"}`}
+            </p>
+            <Button variant="outline" className="h-11 gap-2 rounded-xl xl:hidden" onClick={() => setShowFilters(true)}>
+              <SlidersHorizontal className="h-4 w-4" /> Filters
+            </Button>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort" className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3 text-[15px] sm:flex-none">
+              <option value="latest">Newest first</option>
+              <option value="price-low">Lowest price</option>
+              <option value="price-high">Highest price</option>
+              <option value="popular">Most viewed</option>
             </select>
             <div className="flex h-11 items-center gap-1 rounded-xl border border-input bg-card p-1">
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                aria-label="Grid view"
-                aria-pressed={viewMode === "grid"}
-                className={`flex h-full items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors ${viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
-              >
-                <LayoutGrid className="h-4 w-4" />
-                <span className="hidden min-[420px]:inline">Grid</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                aria-label="List view"
-                aria-pressed={viewMode === "list"}
-                className={`flex h-full items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
-              >
-                <Rows3 className="h-4 w-4" />
-                <span className="hidden min-[420px]:inline">List</span>
-              </button>
+              {([["grid", LayoutGrid], ["list", Rows3]] as const).map(([mode, Icon]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  aria-label={`Show as ${mode}`}
+                  aria-pressed={viewMode === mode}
+                  className={`flex h-full w-9 items-center justify-center rounded-lg transition-colors ${viewMode === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </button>
+              ))}
             </div>
-            <Button variant="outline" size="sm" className="h-11 px-4 shrink-0 xl:hidden" onClick={() => setShowFilters(!showFilters)} aria-label="Open filters">
-              <SlidersHorizontal className="w-4 h-4" />
-            </Button>
           </div>
 
           {imageHint && (
@@ -405,8 +386,8 @@ const SearchPage = () => {
         </div>
 
 
-        <div className="flex min-w-0 flex-col gap-6 xl:flex-row">
-          <aside className="hidden w-72 flex-shrink-0 space-y-4 xl:block">
+        <div className="flex min-w-0 flex-col gap-6 xl:flex-row xl:gap-10">
+          <aside className="hidden w-64 shrink-0 space-y-4 xl:block">
             {category && (
               <SubcategoryPanel
                 category={category}
@@ -414,17 +395,18 @@ const SearchPage = () => {
                 selectedSubcategory={subcategory}
               />
             )}
-            <div className="sticky top-24 rounded-2xl border border-border/60 bg-card p-6">
+            <div className="rounded-2xl border border-border bg-card p-5">
               <h3 className="mb-5 font-heading text-lg font-semibold text-foreground">Filters</h3>
-              <FilterPanel />
+              {filterPanel}
             </div>
+            <SuggestCategoryDialog triggerClassName="w-full min-w-0 justify-center" />
           </aside>
 
           {showFilters && (
-            <div className="fixed inset-0 z-50 bg-card p-6 overflow-auto md:hidden">
+            <div className="fixed inset-0 z-50 overflow-auto bg-card p-6 xl:hidden">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="font-heading font-bold text-lg">Filters</h3>
-                <button onClick={() => setShowFilters(false)}>
+                <button onClick={() => setShowFilters(false)} aria-label="Close filters">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -435,7 +417,7 @@ const SearchPage = () => {
                   selectedSubcategory={subcategory}
                 />
               )}
-              <FilterPanel />
+              {filterPanel}
               <Button className="w-full mt-6" onClick={() => setShowFilters(false)}>
                 Apply Filters
               </Button>
@@ -444,63 +426,20 @@ const SearchPage = () => {
 
           <div className="min-w-0 flex-1">
             {loading ? (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 xl:gap-4">
-                {Array.from({ length: 20 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm"
-                  >
-                    <div className="aspect-[4/3] animate-pulse bg-muted" />
-                    <div className="space-y-2 p-3">
-                      <div className="h-3 w-4/5 animate-pulse rounded bg-muted" />
-                      <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
-                    </div>
-                  </div>
-                ))}
+              <div className={GRID}>
+                {Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-muted" />)}
               </div>
             ) : filteredAds.length === 0 ? (
-              <div className="text-center py-20 bg-card rounded-xl border border-border/60">
-                <Search className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                <p className="text-muted-foreground font-medium mb-1">No ads found</p>
-                <p className="text-xs text-muted-foreground mb-4">Try adjusting your filters</p>
-                <div className="space-y-2">
-                  <p className="text-sm text-foreground font-medium">Have something to sell{category ? ` in ${category}` : ""}?</p>
-                  <Button
-                    onClick={() => {
-                      if (user) {
-                        navigate(`/post-ad${category ? `?category=${encodeURIComponent(category)}` : ""}`);
-                      } else {
-                        navigate("/login?redirect=" + encodeURIComponent(`/post-ad${category ? `?category=${encodeURIComponent(category)}` : ""}`));
-                      }
-                    }}
-                    className="gap-2"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    Post Your Ad
-                  </Button>
-                </div>
-              </div>
+              <EmptyState
+                title="No ads here yet"
+                line={searchTerm ? `Nothing matches "${searchTerm}". Try another word, or clear the filters.` : "Be the first. It is free, and buyers contact you directly."}
+                action={{ to: `/post-ad${category ? `?category=${encodeURIComponent(category)}` : ""}`, label: "Post an ad" }}
+              />
             ) : (
               <>
-                {showPremiumStrip && (
-                  <div className="mb-7 rounded-none bg-gradient-to-br from-gold-light/55 to-card py-4 sm:rounded-2xl sm:border-2 sm:border-gold/35 sm:p-4">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <h2 className="flex items-center gap-2 font-heading text-sm font-bold uppercase tracking-wider text-amber-700">
-                        <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                        Premium {category ? `${category}` : ""} Listings
-                      </h2>
-                      <span className="text-[11px] font-medium text-muted-foreground">Verified · Top-ranked</span>
-                    </div>
-                    <div className="search-masonry">
-                      {premiumAds.map((ad) => (
-                        <AdCard key={`premium-${ad.id}`} ad={ad} variant={ad.badge === "gold" ? "gold" : "silver"} />
-                      ))}
-                    </div>
-                  </div>
-                )}
                 <div className={viewMode === "list"
                   ? "flex flex-col gap-3"
-                  : "search-masonry"}>
+                  : GRID}>
                   {filteredAds.map((ad) => (
                     <AdCard
                       key={ad.id}

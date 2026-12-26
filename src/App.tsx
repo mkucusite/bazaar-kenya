@@ -69,11 +69,9 @@ const DirectoryPostPage = lazy(() => import("./pages/DirectoryPostPage"));
 const ServicesIndexPage = lazy(() => import("./pages/ServicesIndexPage"));
 const ServicePage = lazy(() => import("./pages/ServicePage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const ElectionsIndexPage = lazy(() => import("./pages/ElectionsPages").then(m => ({ default: m.ElectionsIndexPage })));
 const SeatPage = lazy(() => import("./pages/ElectionsPages").then(m => ({ default: m.SeatPage })));
 const CandidatePage = lazy(() => import("./pages/ElectionsPages").then(m => ({ default: m.CandidatePage })));
 const CountyHubPage = lazy(() => import("./pages/ElectionsPages").then(m => ({ default: m.CountyHubPage })));
-const PositionHubPage = lazy(() => import("./pages/ElectionsPages").then(m => ({ default: m.PositionHubPage })));
 const PoliticiansPage = lazy(() => import("./pages/PoliticiansPage"));
 const PoliticianDetailPage = lazy(() => import("./pages/PoliticianDetailPage"));
 
@@ -279,7 +277,7 @@ const AnimatedRoutes = () => {
           <Route path="/counties/:county" element={<PageWrapper><CountyHubPage /></PageWrapper>} />
           <Route path="/governors-2027" element={<Navigate to="/politicians?position=Governor" replace />} />
           <Route path="/senators-2027" element={<Navigate to="/politicians?position=Senator" replace />} />
-          <Route path="/women-reps-2027" element={<Navigate to="/politicians?position=Women%20Rep" replace />} />
+          <Route path="/women-reps-2027" element={<Navigate to="/politicians?position=Woman%20Rep" replace />} />
           <Route path="/mps-2027" element={<Navigate to="/politicians?position=MP" replace />} />
           <Route path="/mca-2027" element={<Navigate to="/politicians?position=MCA" replace />} />
 

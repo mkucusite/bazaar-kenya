@@ -5,6 +5,7 @@ import OptimizedImage from "@/components/OptimizedImage";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdCard from "@/components/AdCard";
+import { priceLabel } from "@/lib/distinct-ads";
 import SEOHead from "@/components/SEOHead";
 import { adKeywords } from "@/lib/seo-keywords";
 import { PREMIUM_ADS, LATEST_ADS } from "@/data/mockData";
@@ -669,17 +670,19 @@ const AdDetailsPage = () => {
         structuredData={structuredDataPayload}
       />
       <Navbar />
-      <div className="w-full max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-4 flex-1 min-w-0">
-        <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-5 flex-wrap">
-          <Link to={fromMyAds ? "/my-ads" : "/search"} className="hover:text-primary transition-colors">
-            {fromMyAds ? "My Ads" : "Browse Ads"}
-          </Link>
-          <ChevronRight className="w-3 h-3" />
-          <span className="text-foreground truncate">{activeAd.title}</span>
+      <main className="container-app min-w-0 flex-1 py-4 md:py-8">
+        <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+          <Link to={fromMyAds ? "/my-ads" : "/search"} className="inline-flex min-h-9 items-center hover:text-primary hover:underline">{fromMyAds ? "My ads" : "Marketplace"}</Link>
+          {categoryName && (
+            <>
+              <ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+              <Link to={`/category/${categoryName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`} className="inline-flex min-h-9 items-center hover:text-primary hover:underline">{categoryName}</Link>
+            </>
+          )}
         </nav>
 
-        <div className="grid lg:grid-cols-5 gap-6 min-w-0">
-          <div className="lg:col-span-3 min-w-0">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[1.45fr_1fr] lg:gap-x-12">
+          <div className="min-w-0">
 
             <div className="rounded-xl overflow-hidden border border-border/60 mb-3 aspect-[4/3] bg-muted">
               <OptimizedImage
@@ -706,10 +709,14 @@ const AdDetailsPage = () => {
               ))}
             </div>
 
+          </div>
+
+          {/* On phones this part comes after the price and contact box */}
+          <div className="order-3 min-w-0 lg:col-start-1">
             {/* Ad ID badge */}
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-mono text-muted-foreground">
-                <span className="text-[10px] uppercase tracking-wider opacity-70">Ad ID</span>
+                <span className="text-sm uppercase tracking-wider opacity-70">Ad ID</span>
                 <span className="font-semibold text-foreground">{activeAd.adCode}</span>
               </span>
               {categoryName && (
@@ -729,36 +736,24 @@ const AdDetailsPage = () => {
             />
 
             <div className="mt-8">
-              <h2 className="font-heading font-semibold text-base text-foreground mb-3">Description</h2>
+              <h2 className="font-heading text-xl font-bold text-foreground md:text-2xl mb-3">Description</h2>
               {activeAd.description ? (
-                <FormattedDescription text={activeAd.description} className="text-sm" />
+                <FormattedDescription text={activeAd.description} className="text-base" />
               ) : (
                 <p className="text-muted-foreground text-sm">No description provided.</p>
               )}
             </div>
 
-            <div className="mt-6 p-4 bg-primary/5 border border-primary/10 rounded-xl">
-              <div className="flex items-center gap-2 mb-2">
-                <Shield className="w-4 h-4 text-primary" />
-                <h3 className="font-heading font-semibold text-xs text-foreground">Safety Tips</h3>
-              </div>
-              <ul className="text-xs text-muted-foreground space-y-1">
-                <li>- Meet in a public place for the transaction</li>
-                <li>- Never pay before seeing the item</li>
-                <li>- Beware of deals that seem too good to be true</li>
-                <li>- Use M-Pesa for secure payments</li>
-              </ul>
-            </div>
 
             {/* Reviews Section */}
             <div className="mt-6">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-heading font-semibold text-base text-foreground">
+                <h2 className="font-heading text-xl font-bold text-foreground md:text-2xl">
                   Reviews {reviews.filter(r => !r.parent_id).length > 0 && `(${reviews.filter(r => !r.parent_id).length})`}
                 </h2>
                 {dbAd && (!user || dbAd.user_id !== user.id) && (
-                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setShowReviewForm(!showReviewForm)}>
-                    {showReviewForm ? "Cancel" : "Write a Review"}
+                  <Button size="sm" variant="outline" className="h-8 text-sm" onClick={() => setShowReviewForm(!showReviewForm)}>
+                    {showReviewForm ? "Cancel" : "Write a review"}
                   </Button>
                 )}
               </div>
@@ -795,7 +790,7 @@ const AdDetailsPage = () => {
               )}
 
               {reviews.filter(r => !r.parent_id).length === 0 ? (
-                <p className="text-muted-foreground text-sm">No reviews yet. Be the first to review!</p>
+                <p className="text-muted-foreground text-sm">No reviews yet.</p>
               ) : (
                 <div className="space-y-3">
                   {reviews.filter(r => !r.parent_id).map((r) => {
@@ -804,10 +799,10 @@ const AdDetailsPage = () => {
                       <div key={r.id} className="bg-card border border-border/60 rounded-xl p-4">
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium text-foreground">{r.guest_name || "Buyer"}</span>
+                            <span className="text-sm font-medium text-foreground">{r.guest_name || "Buyer"}</span>
                             <div className="flex items-center gap-0.5">
                               {[1, 2, 3, 4, 5].map((star) => (
-                                <span key={star} className={`text-xs ${star <= (r.rating || 0) ? "text-yellow-400" : "text-muted-foreground/30"}`}>★</span>
+                                <span key={star} className={`text-sm ${star <= (r.rating || 0) ? "text-yellow-400" : "text-muted-foreground/30"}`}>★</span>
                               ))}
                             </div>
                           </div>
@@ -815,7 +810,7 @@ const AdDetailsPage = () => {
                         <p className="text-sm text-muted-foreground">{r.body}</p>
                         <button
                           onClick={() => setReplyingTo(replyingTo === r.id ? null : r.id)}
-                          className="mt-2 text-xs text-primary hover:underline"
+                          className="mt-2 text-sm text-primary hover:underline"
                         >
                           {replyingTo === r.id ? "Cancel" : "Reply"}
                         </button>
@@ -837,7 +832,7 @@ const AdDetailsPage = () => {
                               placeholder="Write a reply..."
                               className="w-full h-16 px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
                             />
-                            <Button size="sm" onClick={() => handleSubmitReply(r.id)} disabled={submittingReview} className="h-8 text-xs">
+                            <Button size="sm" onClick={() => handleSubmitReply(r.id)} disabled={submittingReview} className="h-8 text-sm">
                               {submittingReview ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
                               Post Reply
                             </Button>
@@ -848,8 +843,8 @@ const AdDetailsPage = () => {
                           <div className="mt-3 space-y-2 pl-3 border-l-2 border-border">
                             {replies.map((reply) => (
                               <div key={reply.id} className="bg-secondary/30 rounded-lg p-2.5">
-                                <span className="text-xs font-medium text-foreground">{reply.guest_name || "Buyer"}</span>
-                                <p className="text-xs text-muted-foreground mt-0.5">{reply.body}</p>
+                                <span className="text-sm font-medium text-foreground">{reply.guest_name || "Buyer"}</span>
+                                <p className="text-sm text-muted-foreground mt-0.5">{reply.body}</p>
                               </div>
                             ))}
                           </div>
@@ -862,8 +857,8 @@ const AdDetailsPage = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-2 space-y-4 min-w-0">
-            <div className="bg-card rounded-xl border border-border/60 p-5 min-w-0">
+          <div className="order-2 min-w-0 space-y-4 lg:sticky lg:top-32 lg:row-span-2 lg:self-start">
+            <div className="bg-card min-w-0 rounded-2xl border border-border/70 p-5 md:p-7">
               {activeAd.badge && activeAd.badge !== "standard" && (
                 <span
                   className={`inline-block mb-3 ${activeAd.badge === "gold" ? "gold-badge" : "silver-badge"}`}
@@ -872,15 +867,15 @@ const AdDetailsPage = () => {
                 </span>
               )}
 
-              <h1 className="font-heading font-bold text-lg text-foreground mb-2 leading-snug break-words">{activeAd.title}</h1>
+              <h1 className="mb-3 break-words font-heading text-[24px] font-bold leading-tight tracking-tight text-foreground md:text-[30px]">{activeAd.title}</h1>
 
-              <p className="text-2xl font-bold text-primary mb-2">{activeAd.price > 0 ? `KSh ${activeAd.price.toLocaleString()}` : "Contact for Price"}</p>
+              <p className="mb-3 font-heading text-[28px] font-bold text-foreground">{priceLabel(activeAd.price)}</p>
 
               {activeAd.condition && (
-                <span className="inline-block px-2 py-0.5 bg-muted text-muted-foreground text-[11px] font-medium rounded mb-3">{activeAd.condition}</span>
+                <span className="inline-block px-2 py-0.5 bg-muted text-muted-foreground text-sm font-medium rounded mb-3">{activeAd.condition}</span>
               )}
 
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground mb-5">
+              <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mb-5">
                 <span className="flex items-center gap-1">
                   <MapPin className="w-3 h-3" /> {activeAd.town ? `${activeAd.town}, ${activeAd.county}` : activeAd.county}
                 </span>
@@ -898,9 +893,9 @@ const AdDetailsPage = () => {
                     <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground">
                       <MapPinned className="h-4 w-4 text-primary" /> Store / pickup point
                     </div>
-                    {storeAddress && <p className="text-xs text-muted-foreground">{storeAddress}</p>}
+                    {storeAddress && <p className="text-sm text-muted-foreground">{storeAddress}</p>}
                     {safeStoreMapUrl && (
-                      <a href={safeStoreMapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
+                      <a href={safeStoreMapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
                         Open map <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
@@ -947,19 +942,19 @@ const AdDetailsPage = () => {
                           }
                         }}
                         variant="outline"
-                        className="w-full justify-center gap-2 h-10 font-medium text-xs border-primary/20 hover:bg-primary/5"
+                        className="w-full justify-center gap-2 h-12 font-medium text-base border-primary/20 hover:bg-primary/5"
                       >
                         <Phone className="w-4 h-4 text-primary" />
                         {showPhone ? activeAd.phone : `${activeAd.phone.slice(0, 4)} ••• ••• ${activeAd.phone.slice(-3)} — Show Number`}
                       </Button>
                     )}
-                    <Button onClick={handleCall} variant="outline" className="w-full justify-center gap-2 h-10">
+                    <Button onClick={handleCall} variant="outline" className="w-full justify-center gap-2 h-12 text-base">
                       <Phone className="w-4 h-4" /> Call Seller
                     </Button>
-                    <Button onClick={handleWhatsApp} className="w-full justify-center gap-2 h-10 bg-whatsapp hover:bg-whatsapp/90 text-primary-foreground font-semibold">
+                    <Button onClick={handleWhatsApp} className="w-full justify-center gap-2 h-12 text-base bg-whatsapp hover:bg-whatsapp/90 text-primary-foreground font-semibold">
                       <MessageCircle className="w-4 h-4" /> WhatsApp Seller
                     </Button>
-                    <Button variant="secondary" className="w-full justify-center gap-2 h-10" onClick={handleChat}>
+                    <Button variant="secondary" className="w-full justify-center gap-2 h-12 text-base" onClick={handleChat}>
                       <MessageSquare className="w-4 h-4" /> In-App Chat
                     </Button>
                   </div>
@@ -987,17 +982,10 @@ const AdDetailsPage = () => {
               </Button>
             )}
 
-            {/* KenyaAdvert Buyer Safety Tips */}
-            <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-xs space-y-2.5">
-              <div className="flex items-center gap-2 font-semibold text-amber-600 dark:text-amber-400 text-sm">
-                <Shield className="w-4 h-4" /> KenyaAdvert Safety Tips
-              </div>
-              <ul className="space-y-1.5 text-muted-foreground leading-relaxed list-disc list-inside">
-                <li>Never send deposit or delivery money before viewing the item.</li>
-                <li>Meet the seller in a busy, safe public place during daylight.</li>
-                <li>Test all functions and verify documentation before payment.</li>
-                <li>Send M-Pesa only once you have received the item.</li>
-              </ul>
+            <div className="rounded-2xl bg-secondary p-5">
+              <h2 className="font-heading text-lg font-bold text-foreground">Before you pay</h2>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground/85">See the item first, meet somewhere busy, and never send a deposit or delivery fee in advance.</p>
+              <Link to="/safety-tips" className="mt-2 inline-flex min-h-10 items-center font-bold text-primary hover:underline">More safety tips</Link>
             </div>
           </div>
         </div>
@@ -1005,20 +993,18 @@ const AdDetailsPage = () => {
         {similarAds.length > 0 && (
           <div className="mt-12">
             <div className="mb-5 flex items-end justify-between gap-4">
-              <h2 className="font-heading font-bold text-lg text-foreground">
-                Similar Ads {subcategoryName ? `in ${subcategoryName}` : categoryName ? `in ${categoryName}` : ""}
+              <h2 className="font-heading text-[24px] font-bold tracking-tight text-foreground md:text-[30px]">
+                Similar ads {subcategoryName ? `in ${subcategoryName}` : categoryName ? `in ${categoryName}` : ""}
               </h2>
-              <span className="text-xs text-muted-foreground">{similarAds.length} related listings</span>
             </div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 xl:gap-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-7 md:grid-cols-3 lg:grid-cols-4 md:gap-x-5">
               {similarAds.map((ad) => (
-                <AdCard key={ad.id} ad={ad} variant={ad.badge === "gold" ? "gold" : ad.badge === "silver" ? "silver" : "default"} uniform />
+                <AdCard key={ad.id} ad={ad} variant={ad.badge === "gold" ? "gold" : ad.badge === "silver" ? "silver" : "default"} />
               ))}
             </div>
           </div>
         )}
-
-      </div>
+      </main>
       {/* Sticky mobile contact bar (Jiji-style) */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border shadow-lg pb-[env(safe-area-inset-bottom)]">
         <div className="grid grid-cols-3 gap-1 p-2">
@@ -1030,13 +1016,13 @@ const AdDetailsPage = () => {
             </Link>
           ) : (
             <>
-              <Button onClick={handleCall} variant="outline" size="sm" className="h-10 gap-1 text-xs">
+              <Button onClick={handleCall} variant="outline" size="sm" className="h-10 gap-1 text-sm">
                 <Phone className="w-4 h-4" /> Call
               </Button>
-              <Button onClick={handleWhatsApp} size="sm" className="h-10 gap-1 text-xs bg-whatsapp hover:bg-whatsapp/90 text-primary-foreground font-semibold">
+              <Button onClick={handleWhatsApp} size="sm" className="h-10 gap-1 text-sm bg-whatsapp hover:bg-whatsapp/90 text-primary-foreground font-semibold">
                 <MessageCircle className="w-4 h-4" /> WhatsApp
               </Button>
-              <Button onClick={handleChat} variant="secondary" size="sm" className="h-10 gap-1 text-xs">
+              <Button onClick={handleChat} variant="secondary" size="sm" className="h-10 gap-1 text-sm">
                 <MessageSquare className="w-4 h-4" /> Chat
               </Button>
             </>

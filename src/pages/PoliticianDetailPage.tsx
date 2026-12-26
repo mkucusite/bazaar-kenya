@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, ShieldCheck, MapPin, Flag, Briefcase, Megaphone, Rocket, BadgeCheck, Users, GraduationCap } from "lucide-react";
+import ShareButtons from "@/components/ShareButtons";
+import { countyFromSlug, slugify } from "@/data/elections2027";
 import politicians from "@/data/politicians.json";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,24 @@ import PoliticianPortrait from "@/components/politics/PoliticianPortrait";
 import PoliticianContactCard from "@/components/politics/PoliticianContactCard";
 import { getAccuratePoliticianProfile, politicianRoleLabel } from "@/lib/politician-profile";
 
+const H2 = "font-heading text-[24px] font-bold tracking-tight text-foreground md:text-[30px]";
+const allProfiles = (politicians as any[]).map(getAccuratePoliticianProfile);
+
+const Timeline = ({ title, items }: { title: string; items: { head: string; sub: string; text?: string }[] }) => (
+  <section>
+    <h2 className={H2}>{title}</h2>
+    <ul className="mt-2 max-w-2xl">
+      {items.slice(0, 6).map((x, i) => (
+        <li key={`${x.head}-${i}`} className="border-b border-border/70 py-4 last:border-b-0">
+          <p className="font-semibold text-foreground">{x.head}</p>
+          {x.sub && <p className="text-[15px] text-muted-foreground">{x.sub}</p>}
+          {x.text && <p className="mt-1 text-[15px] text-muted-foreground">{x.text}</p>}
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
 const PoliticianDetailPage = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -24,8 +42,8 @@ const PoliticianDetailPage = () => {
   const [claimOpen, setClaimOpen] = useState(false);
   const [boostedUntil, setBoostedUntil] = useState<string | null>(null);
 
-  const rawProfile = (politicians as any[]).find((x) => x.slug === slug);
-  const p = rawProfile ? getAccuratePoliticianProfile(rawProfile) : null;
+  const p = useMemo(() => allProfiles.find((x) => x.slug === slug) || null, [slug]);
+  const county = p ? countyFromSlug(slugify(p.county || p.region || "")) : null;
   const profilePath = p ? `/politicians/${p.slug}` : "/politicians";
   const profileUrl = `https://www.kenyaadverts.com${profilePath}`;
   const isCurrentlyBoosted = boostedUntil && new Date(boostedUntil) > new Date();
@@ -47,18 +65,31 @@ const PoliticianDetailPage = () => {
     loadBoostStatus();
   }, [p, profileUrl]);
 
+  // Auto-open the dialog the user originally clicked, after they return from login.
+  useEffect(() => {
+    const action = searchParams.get("action");
+    if (!action) return;
+    if (action === "boost") setBoostOpen(true);
+    if (action === "claim" && user) setClaimOpen(true);
+    // Strip the param so refresh doesn't re-open.
+    const next = new URLSearchParams(searchParams);
+    next.delete("action");
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
   if (!p) return <Navigate to="/politicians" replace />;
 
   const positionLabel = politicianRoleLabel(p);
-  const regionLabel = p.region || "Kenya";
   const title = `${p.name} — ${positionLabel}${p.region ? `, ${p.region}` : ""} | KenyaAdverts`;
-  const desc = `${p.name} political profile: ${positionLabel}${p.region ? `, ${p.region}` : ""}. View verified public-service details and campaign updates.`.slice(0, 158);
+  const desc = `${p.name} political profile: ${positionLabel}${p.region ? `, ${p.region}` : ""}. Background, party and campaign updates.`.slice(0, 158);
   const canonical = `https://www.kenyaadverts.com/politicians/${p.slug}`;
   const campaignKeywords = buildPoliticianCampaignKeywords(p, 32);
 
-  const related = (politicians as any[])
-    .filter((x) => x.slug !== p.slug && (x.position === p.position || x.party_name === p.party_name || x.region === p.region))
-    .slice(0, 8);
+  // Same place first, then same seat.
+  const related = allProfiles
+    .filter((x) => x.slug !== p.slug && (p.region ? x.region === p.region : x.position === p.position))
+    .slice(0, 6);
 
   const openBoost = () => {
     // Boosting does NOT require login — the dialog handles guest payment via M-Pesa.
@@ -72,19 +103,6 @@ const PoliticianDetailPage = () => {
     }
     setClaimOpen(true);
   };
-
-  // Auto-open the dialog the user originally clicked, after they return from login.
-  useEffect(() => {
-    const action = searchParams.get("action");
-    if (!action) return;
-    if (action === "boost") setBoostOpen(true);
-    if (action === "claim" && user) setClaimOpen(true);
-    // Strip the param so refresh doesn't re-open.
-    const next = new URLSearchParams(searchParams);
-    next.delete("action");
-    setSearchParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
 
   const handlePostCampaign = () => {
     if (!user) {
@@ -115,156 +133,69 @@ const PoliticianDetailPage = () => {
       />
       <Navbar />
 
-      <div className="relative h-48 w-full overflow-hidden bg-gradient-to-br from-primary/30 via-primary/15 to-transparent md:h-64">
-        {p.cover && <img src={p.cover} alt="" className="h-full w-full object-cover opacity-50" />}
-      </div>
-
-      <main className="container-app -mt-20 pb-12 md:-mt-24">
-        <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-xl">
-          <div className="flex flex-col gap-6 p-6 md:flex-row md:p-8">
-            <div className="relative h-40 w-40 shrink-0 overflow-hidden rounded-2xl border-4 border-card bg-gradient-to-br from-primary/30 to-primary/5 shadow-lg md:h-48 md:w-48">
-              <PoliticianPortrait name={p.name} photo={p.photo} imageClassName="h-full w-full object-cover" />
-            </div>
-            <div className="flex-1">
-              <Link to="/politicians" className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">
-                <ArrowLeft className="h-3 w-3" />Back to politicians
-              </Link>
-              <h1 className="text-3xl font-extrabold leading-tight md:text-4xl">{p.name}</h1>
-              {p.tagline && <p className="mt-1 text-sm text-muted-foreground">{p.tagline}</p>}
-              <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                {p.position && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 font-semibold text-primary"><Briefcase className="h-3 w-3" />{p.position}</span>
-                )}
-                {p.region && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 font-medium"><MapPin className="h-3 w-3" />{p.region}{p.region_type ? ` (${p.region_type})` : ""}</span>
-                )}
-                {p.party_name && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 font-medium"><Flag className="h-3 w-3" />{p.party_name}{p.party_abbr ? ` (${p.party_abbr})` : ""}</span>
-                )}
-                {isCurrentlyBoosted && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-semibold text-primary-foreground"><Rocket className="h-3 w-3" />Boosted</span>
-                )}
-              </div>
-
-              <div className="mt-6 flex flex-wrap gap-2">
-                <Button size="lg" onClick={openBoost} className="gap-2">
-                  <Rocket className="h-4 w-4" /> Boost this profile
-                </Button>
-                <Button size="lg" variant="secondary" onClick={handlePostCampaign} className="gap-2">
-                  <Megaphone className="h-4 w-4" /> Post campaign advert
-                </Button>
-                <Button size="lg" variant="outline" onClick={openClaim} className="gap-2">
-                  <BadgeCheck className="h-4 w-4" /> Claim this profile
-                </Button>
-              </div>
-            </div>
+      <header className="border-b border-border/70 bg-card">
+        <div className="container-app grid gap-6 py-6 md:grid-cols-[280px_1fr] md:gap-12 md:py-10">
+          <div className="aspect-square w-40 overflow-hidden rounded-2xl bg-secondary md:aspect-[4/5] md:w-full">
+            <PoliticianPortrait name={p.name} photo={p.photo} imageClassName="h-full w-full object-cover object-top" />
           </div>
-
-          {/* Campaign team CTA banner */}
-          <div className="border-t border-border bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 md:p-8">
-            <div className="flex flex-col items-start gap-3 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold md:text-xl">
-                  <Users className="h-5 w-5 text-primary" />
-                  Are you {p.name.split(" ")[0]}'s campaign team?
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Take over this page, publish manifesto banners, and reach {regionLabel} voters who are searching for {p.name.split(" ")[0]} right now.
-                </p>
-              </div>
-              <Button onClick={openBoost} size="lg" className="gap-2 whitespace-nowrap">
-                <Rocket className="h-4 w-4" />Boost &amp; Claim
-              </Button>
-            </div>
-          </div>
-
-          {p.bio && (
-            <div className="border-t border-border p-6 md:p-8">
-              <h2 className="mb-3 text-xl font-bold">About {p.name}</h2>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90 md:text-base">{p.bio}</p>
-            </div>
-          )}
-
-          <PoliticianContactCard politicianName={p.name} politicianWebsite={p.website || null} />
-
-          <div className="border-t border-border p-6 md:p-8">
-            <h2 className="mb-3 text-xl font-bold">Campaign search keywords for {p.name}</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Voters searching for {p.name} can discover this profile through campaign phrases around voting, manifesto updates, the 2027 ballot, and {regionLabel} politics.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {campaignKeywords.slice(1, 18).map((keyword) => (
-                <span key={keyword} className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                  {keyword}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {((p.experience && p.experience.length > 0) || (p.education && p.education.length > 0)) && (
-            <div className="grid gap-6 border-t border-border p-6 md:grid-cols-2 md:p-8">
-              {p.experience && p.experience.length > 0 && (
-                <section>
-                  <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><Briefcase className="h-4 w-4 text-primary" />Public service & work</h2>
-                  <div className="space-y-3">
-                    {p.experience.slice(0, 5).map((item: any, index: number) => (
-                      <div key={`${item.position}-${index}`} className="border-l-2 border-primary/30 pl-3">
-                        <p className="text-sm font-semibold">{item.position}</p>
-                        {item.organization && <p className="text-xs text-muted-foreground">{item.organization}{item.years ? ` • ${item.years}` : ""}</p>}
-                        {item.description && <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-              {p.education && p.education.length > 0 && (
-                <section>
-                  <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><GraduationCap className="h-4 w-4 text-primary" />Education</h2>
-                  <div className="space-y-3">
-                    {p.education.slice(0, 5).map((item: any, index: number) => (
-                      <div key={`${item.degree}-${index}`} className="border-l-2 border-primary/30 pl-3">
-                        <p className="text-sm font-semibold">{item.degree || item.institution}</p>
-                        {item.institution && item.degree && <p className="text-xs text-muted-foreground">{item.institution}{item.years ? ` • ${item.years}` : ""}</p>}
-                        {item.description && <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          )}
-
-          <div className="border-t border-border bg-muted/30 p-6 md:p-8">
-            <h2 className="mb-3 text-lg font-bold">{p.name} political profile</h2>
-            <p className="text-sm text-muted-foreground">
-              KenyaAdverts is the largest campaign-advertising marketplace in Kenya. Profiles like this one give aspirants in {regionLabel} an SEO-friendly home that voters discover on Google &mdash; then your campaign team can take it over and boost it nationwide.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button asChild size="sm" variant="outline"><Link to="/politicians">All politicians</Link></Button>
-              <Button asChild size="sm" variant="outline"><Link to="/elections-2027">Elections 2027 hub</Link></Button>
-              {p.county && (
-                <Button asChild size="sm" variant="outline"><Link to={`/politicians?county=${encodeURIComponent(p.county)}`}>More from {p.county}</Link></Button>
-              )}
-              {p.region && (
-                <Button asChild size="sm" variant="outline"><Link to={`/search?county=${encodeURIComponent(p.region)}`}>Ads in {p.region}</Link></Button>
-              )}
+          <div className="min-w-0 md:self-center">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <Link to="/politics" className="inline-flex min-h-9 items-center hover:text-primary hover:underline">Politics</Link>
+              <span aria-hidden="true">/</span>
+              <Link to={p.position ? `/politicians?position=${encodeURIComponent(p.position)}` : "/politicians"} className="inline-flex min-h-9 items-center hover:text-primary hover:underline">{p.position || "Politicians"}</Link>
+            </nav>
+            <h1 className="mt-1 text-balance font-heading text-[32px] font-bold leading-[1.08] tracking-tight text-foreground md:text-[52px]">{p.name}</h1>
+            <p className="mt-3 text-lg text-foreground/85">{[p.position, p.region].filter(Boolean).join(", ")}</p>
+            {p.party_name && <p className="text-lg text-muted-foreground">{p.party_name}</p>}
+            {isCurrentlyBoosted && <p className="mt-2 text-sm font-semibold text-muted-foreground">Promoted</p>}
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" onClick={openClaim} className="h-12 rounded-xl bg-primary px-6 font-bold text-primary-foreground hover:bg-primary/90">This is me</button>
+              <button type="button" onClick={handlePostCampaign} className="h-12 rounded-xl border border-border bg-card px-6 font-bold text-foreground hover:border-primary">Post a campaign</button>
+              <button type="button" onClick={openBoost} className="h-12 rounded-xl border border-border bg-card px-6 font-bold text-foreground hover:border-primary">Promote this page</button>
             </div>
           </div>
         </div>
+      </header>
+
+      <main className="container-app py-8 md:py-14">
+        <div className="grid gap-10 lg:grid-cols-[1fr_380px] lg:gap-16">
+          <div className="min-w-0 space-y-10">
+            {p.bio && (
+              <section>
+                <h2 className={H2}>About</h2>
+                <p className="mt-3 max-w-2xl whitespace-pre-line text-[17px] leading-relaxed text-foreground/85">{p.bio}</p>
+              </section>
+            )}
+            {p.experience?.length > 0 && <Timeline title="Work and public service" items={p.experience.map((x: any) => ({ head: x.position, sub: [x.organization, x.years].filter(Boolean).join(", "), text: x.description }))} />}
+            {p.education?.length > 0 && <Timeline title="Education" items={p.education.map((x: any) => ({ head: x.degree || x.institution, sub: [x.degree && x.institution, x.years].filter(Boolean).join(", "), text: x.description }))} />}
+            <section>
+              <h2 className="mb-3 font-heading text-lg font-bold text-foreground">Share this profile</h2>
+              <ShareButtons url={profileUrl} title={p.name} />
+            </section>
+          </div>
+          <aside className="min-w-0 space-y-6">
+            <div className="overflow-hidden rounded-2xl border border-border/70 bg-card"><PoliticianContactCard politicianName={p.name} politicianWebsite={p.website || null} /></div>
+            {county && (
+              <ul className="rounded-2xl border border-border/70 bg-card px-5">
+                {[
+                  { to: `/counties/${slugify(county)}`, label: `2027 seats in ${county}` },
+                  { to: `/politicians?county=${encodeURIComponent(county)}`, label: `Politicians in ${county}` },
+                  { to: `/search?county=${encodeURIComponent(county)}`, label: `Ads in ${county}` },
+                ].map((l) => <li key={l.to} className="border-b border-border/70 last:border-b-0"><Link to={l.to} className="flex min-h-14 items-center font-semibold text-foreground hover:text-primary">{l.label}</Link></li>)}
+              </ul>
+            )}
+          </aside>
+        </div>
 
         {related.length > 0 && (
-          <section className="mt-10">
-            <h2 className="mb-4 text-xl font-bold">Related political profiles</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          <section className="mt-12 border-t border-border/70 pt-10 md:mt-16">
+            <h2 className={H2}>{p.region ? `More from ${p.region}` : "More politicians"}</h2>
+            <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-6">
               {related.map((r) => (
-                <Link key={r.slug} to={`/politicians/${r.slug}`} className="group flex gap-3 rounded-xl border border-border bg-card p-3 transition hover:border-primary/40 hover:shadow">
-                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-primary/10">
-                    <PoliticianPortrait name={r.name} photo={r.photo} imageClassName="h-full w-full object-cover" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="line-clamp-1 text-sm font-semibold group-hover:text-primary">{r.name}</div>
-                    <div className="line-clamp-1 text-[11px] text-muted-foreground">{r.position}{r.region ? ` • ${r.region}` : ""}</div>
-                  </div>
+                <Link key={r.slug} to={`/politicians/${r.slug}`} className="group block">
+                  <div className="aspect-[4/5] overflow-hidden rounded-2xl bg-secondary"><PoliticianPortrait name={r.name} photo={r.photo} imageClassName="h-full w-full object-cover object-top" /></div>
+                  <h3 className="mt-2.5 line-clamp-2 text-[15px] font-semibold leading-snug text-foreground group-hover:text-primary">{r.name}</h3>
+                  <p className="line-clamp-1 text-sm text-muted-foreground">{[r.position, r.region].filter(Boolean).join(", ")}</p>
                 </Link>
               ))}
             </div>

@@ -44,63 +44,47 @@ interface UserSidebarProps {
 type MenuItem = { icon: any; label: string; to: string; auth?: boolean };
 type MenuSection = { label: string; items: MenuItem[] };
 const menuSections: MenuSection[] = [
-{
-  label: "MY ACCOUNT",
-  items: [
-  { icon: FileText, label: "Manage My Ads", to: "/my-ads", auth: true },
-  { icon: BarChart3, label: "My Campaigns", to: "/my-campaigns", auth: true },
-   { icon: Calendar, label: "My Events", to: "/my-events", auth: true },
-  { icon: History, label: "Subscriptions", to: "/subscriptions", auth: true },
-  { icon: Building2, label: "Business Profile", to: "/business-profile", auth: true },
-  { icon: Coins, label: "Credit Bundles", to: "/credits", auth: true },
-  { icon: Settings, label: "Settings", to: "/settings", auth: true }]
-
-},
-{
-  label: "DIRECTORIES",
-  items: DIRECTORY_NAV_LINKS.map(({ icon, label, to }) => ({ icon, label, to })),
-},
-{
-  label: "EXPLORE",
-  items: [
-  { icon: Home, label: "Home", to: "/" },
-  { icon: Search, label: "Marketplace", to: "/search" },
-  { icon: PlusCircle, label: "Publish anything", to: "/post" },
-  { icon: Heart, label: "My Favourites", to: "/favourites", auth: true }]
-
-},
-{
-  label: "MESSAGES",
-  items: [
-  { icon: MessagesSquare, label: "My Chats", to: "/chats", auth: true },
-  { icon: BellIcon, label: "Notifications", to: "/notifications", auth: true },
-  { icon: BellIcon, label: "Manage Alerts", to: "/alerts", auth: true }]
-
-},
-{
-  label: "DISCOVER",
-  items: [
-  { icon: Store, label: "Digital Store", to: "/digital-store" },
-  { icon: Calendar, label: "Events", to: "/events" },
-  { icon: ImageIcon, label: "Banners", to: "/banners" },
-  { icon: Vote, label: "Politics Hub", to: "/politics" },
-  { icon: Users, label: "All Politicians", to: "/politicians" },
-  { icon: ShieldCheck, label: "Governors 2027", to: "/politicians?position=Governor" },
-  { icon: Megaphone, label: "Campaign Boost", to: "/politics/new" }]
-
-},
-{
-  label: "OTHER",
-  items: [
-  { icon: FileText, label: "Blog", to: "/blog" },
-  { icon: Megaphone, label: "Advertise With Us", to: "/advertise" },
-  { icon: HelpCircle, label: "FAQs", to: "/faqs" },
-  { icon: ShieldCheck, label: "Safety Tips", to: "/safety-tips" },
-  { icon: FileText, label: "Terms", to: "/terms" },
-  { icon: FileText, label: "Privacy", to: "/privacy" }]
-
-}];
-
+  {
+    label: "Browse",
+    items: [
+      { icon: Home, label: "Home", to: "/" },
+      { icon: Search, label: "Marketplace", to: "/search" },
+      { icon: Vote, label: "Politics", to: "/politics" },
+      { icon: Store, label: "Digital store", to: "/digital-store" },
+      { icon: Calendar, label: "Events", to: "/events" },
+      { icon: ImageIcon, label: "Banner adverts", to: "/banners" },
+      { icon: FileText, label: "Guides and tips", to: "/blog" },
+    ],
+  },
+  { label: "Services", items: DIRECTORY_NAV_LINKS.map(({ icon, label, to }) => ({ icon, label, to })) },
+  {
+    label: "My account",
+    items: [
+      { icon: PlusCircle, label: "Publish something", to: "/post" },
+      { icon: FileText, label: "My ads", to: "/my-ads", auth: true },
+      { icon: BarChart3, label: "My campaigns", to: "/my-campaigns", auth: true },
+      { icon: Calendar, label: "My events", to: "/my-events", auth: true },
+      { icon: Building2, label: "Business page", to: "/business-profile", auth: true },
+      { icon: Heart, label: "Favourites", to: "/favourites", auth: true },
+      { icon: MessagesSquare, label: "Chats", to: "/chats", auth: true },
+      { icon: BellIcon, label: "Notifications", to: "/notifications", auth: true },
+      { icon: BellIcon, label: "Search alerts", to: "/alerts", auth: true },
+      { icon: Coins, label: "Credits", to: "/credits", auth: true },
+      { icon: History, label: "Silver and Gold ads", to: "/subscriptions", auth: true },
+      { icon: Settings, label: "Settings", to: "/settings", auth: true },
+    ],
+  },
+  {
+    label: "Help",
+    items: [
+      { icon: HelpCircle, label: "Common questions", to: "/faqs" },
+      { icon: ShieldCheck, label: "Safety tips", to: "/safety-tips" },
+      { icon: Users, label: "About us", to: "/about" },
+      { icon: FileText, label: "Terms", to: "/terms" },
+      { icon: FileText, label: "Privacy", to: "/privacy" },
+    ],
+  },
+];
 
 const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
   const { user, signOut } = useAuth();
@@ -215,13 +199,13 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
             <nav className="flex-1 overflow-y-auto px-3 pb-4 scrollbar-hide">
               {user && (
                 <div className="mt-1">
-                  <p className="px-3 mb-1 text-[10px] font-bold tracking-[0.15em] text-muted-foreground/60 uppercase">MY MARKET</p>
+                  <p className="px-3 mb-1 text-sm font-bold text-muted-foreground">My shop</p>
                   <Link
                     to={`/market/${user.id}`}
                     onClick={onClose}
                     className={`flex items-center gap-3 px-3 py-[11px] rounded-lg transition-all group ${isActive(`/market/${user.id}`) ? "bg-primary/10 text-primary" : "text-foreground/70 hover:text-foreground hover:bg-muted"}`}>
                     <Store className="w-[18px] h-[18px]" />
-                    <span className="text-[14px] font-medium">My Market</span>
+                    <span className="text-[15px] font-medium">My shop page</span>
                   </Link>
                 </div>
               )}
@@ -233,7 +217,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
               if (visibleItems.length === 0) return null;
               return (
                 <div key={section.label} className="mt-4 first:mt-1">
-                    <p className="px-3 mb-1 text-[10px] font-bold tracking-[0.15em] text-muted-foreground/60 uppercase">
+                    <p className="px-3 mb-1 text-sm font-bold text-muted-foreground">
                       {section.label}
                     </p>
                     {visibleItems.map((item) =>
@@ -250,7 +234,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
                         <item.icon className={`w-[18px] h-[18px] transition-colors ${
                     isActive(item.to) ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`
                     } />
-                        <span className="text-[14px] font-medium">{item.label}</span>
+                        <span className="text-[15px] font-medium">{item.label}</span>
                       </Link>
                   )}
                   </div>);
@@ -259,7 +243,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
 
               {isAdmin &&
             <div className="mt-4">
-                  <p className="px-3 mb-1 text-[10px] font-bold tracking-[0.15em] text-muted-foreground/60 uppercase">
+                  <p className="px-3 mb-1 text-sm font-bold text-muted-foreground">
                     ADMIN
                   </p>
                   <Link
@@ -272,7 +256,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
                 }>
                 
                     <ShieldCheck className="w-[18px] h-[18px]" />
-                    <span className="text-[14px] font-medium">Admin Panel</span>
+                    <span className="text-[15px] font-medium">Admin Panel</span>
                   </Link>
                 </div>
             }
@@ -281,7 +265,7 @@ const UserSidebar = ({ open, onClose }: UserSidebarProps) => {
               <div className="mt-6 mx-1 rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-primary/5 to-accent/10 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-primary mb-1">Boost your reach</p>
                 <h4 className="text-sm font-bold text-foreground leading-tight">Place your banner across KenyaAdvert</h4>
-                <p className="mt-1 text-[11px] text-muted-foreground leading-snug">Homepage, search & category placements from KSh 500/month.</p>
+                <p className="mt-1 text-[11px] text-muted-foreground leading-snug">On the homepage and beside search results.</p>
                 <Link to="/advertise" onClick={onClose} className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-primary px-3 py-2 text-[12px] font-semibold text-primary-foreground hover:bg-primary/90 transition">
                   <Megaphone className="w-3.5 h-3.5 mr-1.5" /> Advertise with us
                 </Link>

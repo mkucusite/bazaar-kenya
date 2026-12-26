@@ -33,6 +33,7 @@ const ListingCard = ({ ad, onMissing }: { ad: HomeAdRow; onMissing?: (id: string
   const posted = postedLabel(ad.created_at);
   const chat = whatsAppLink(ad);
   const premium = ad.badge === "gold";
+  const promoted = ad.badge === "silver";
   const isNew = ad.condition === "New" && GOODS.includes(ad.categories?.name || "");
 
   return (
@@ -46,13 +47,13 @@ const ListingCard = ({ ad, onMissing }: { ad: HomeAdRow; onMissing?: (id: string
           onMissing={() => onMissing?.(ad.id)}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        {(premium || isNew) && (
+        {(premium || promoted || isNew) && (
           <span
             className={`absolute left-2 top-2 rounded-md px-2 py-1 text-[11px] font-bold leading-none ${
               premium ? "bg-gold text-amber-950" : "bg-card text-foreground"
             }`}
           >
-            {premium ? "Featured" : "New"}
+            {premium ? "Featured" : promoted ? "Promoted" : "New"}
           </span>
         )}
       </div>

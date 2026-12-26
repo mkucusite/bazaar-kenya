@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import EmptyState from "@/components/EmptyState";
+import OtherServices from "@/components/OtherServices";
+import PageHeader from "@/components/PageHeader";
 import SEOHead from "@/components/SEOHead";
 import { supabase } from "@/integrations/supabase/client";
 import { DirectoryCard, gridClassFor } from "@/components/directory/DirectoryCard";
@@ -156,29 +159,15 @@ const DirectoryPage = ({ kind }: Props) => {
         structuredData={jsonLd}
       />
       <Navbar />
-      <main className="pb-24 md:pb-10">
-        {/* Hub header */}
-        <section className="border-b border-border bg-gradient-to-br from-primary/10 via-card to-background">
-          <div className="container-app py-8 md:py-12">
-            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-              <div className="max-w-2xl">
-                <h1 className="font-heading text-2xl font-bold text-foreground md:text-4xl">{config.label}</h1>
-                <p className="mt-2 text-sm text-muted-foreground md:text-base">{config.tagline}</p>
-                {total ? (
-                  <p className="mt-2 text-xs font-medium text-primary">{total.toLocaleString()} live listings</p>
-                ) : null}
-              </div>
-              <Link
-                to={`${config.path}/new`}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-              >
-                <Plus className="h-4 w-4" /> {config.ctaPost}
-              </Link>
-            </div>
-
-            {/* Search + county */}
-            <form
-              className="mt-6 flex flex-col gap-2 sm:flex-row"
+      <main className="pb-16 md:pb-0">
+        <PageHeader
+          title={config.label}
+          line={config.tagline}
+          crumbs={[{ to: "/services", label: "Services" }]}
+          action={{ to: `${config.path}/new`, label: config.ctaPost }}
+        >
+                        <form
+              className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault();
                 setParam("q", searchInput.trim());
@@ -189,14 +178,16 @@ const DirectoryPage = ({ kind }: Props) => {
                 <input
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
+                  aria-label="Search"
                   placeholder={`Search ${config.label.toLowerCase()}…`}
-                  className="h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-sm text-foreground outline-none focus:border-primary"
+                  className="h-12 w-full rounded-xl border border-border bg-background pl-10 pr-3 text-[15px] text-foreground outline-none focus:border-primary"
                 />
               </div>
               <select
                 value={county}
+                aria-label="County"
                 onChange={(e) => setParam("county", e.target.value)}
-                className="h-12 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary sm:w-52"
+                className="h-12 rounded-xl border border-border bg-background px-3 text-[15px] text-foreground outline-none focus:border-primary sm:w-52"
               >
                 <option value="">All counties</option>
                 {KENYA_COUNTIES.map((c) => (
@@ -205,24 +196,23 @@ const DirectoryPage = ({ kind }: Props) => {
                   </option>
                 ))}
               </select>
-              <button type="submit" className="h-12 rounded-xl bg-foreground px-5 text-sm font-semibold text-background">
+              <button type="submit" className="h-12 rounded-xl bg-primary px-6 font-bold text-primary-foreground hover:bg-primary/90">
                 Search
               </button>
             </form>
-          </div>
-        </section>
+        </PageHeader>
 
-        <div className="container-app grid gap-6 py-6 lg:grid-cols-[260px_1fr]">
+        <div className="container-app grid gap-6 py-6 md:py-9 lg:grid-cols-[250px_1fr] lg:gap-10">
           {/* Sidebar filters */}
           <aside className="hidden lg:block">
-            <div className="sticky top-24 space-y-4 rounded-2xl border border-border bg-card p-4">
+            <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
               <p className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
                 <SlidersHorizontal className="h-4 w-4" /> {config.tagsLabel}
               </p>
-              <div className="max-h-[60vh] space-y-1 overflow-y-auto pr-1 scrollbar-thin">
+              <div className="space-y-0.5">
                 <button
                   onClick={() => setParam("tag", "")}
-                  className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-sm ${!tag ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted"}`}
+                  className={`block w-full rounded-lg px-3 py-2 text-left text-[15px] ${!tag ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted"}`}
                 >
                   All
                 </button>
@@ -230,7 +220,7 @@ const DirectoryPage = ({ kind }: Props) => {
                   <button
                     key={t}
                     onClick={() => setParam("tag", t)}
-                    className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-sm ${tag === t ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted"}`}
+                    className={`block w-full rounded-lg px-3 py-2 text-left text-[15px] ${tag === t ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-muted"}`}
                   >
                     {t}
                   </button>
@@ -244,7 +234,7 @@ const DirectoryPage = ({ kind }: Props) => {
             <div className="mb-4 flex gap-2 overflow-x-auto pb-1 scrollbar-thin lg:hidden">
               <button
                 onClick={() => setParam("tag", "")}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${!tag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold ${!tag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
               >
                 All
               </button>
@@ -252,7 +242,7 @@ const DirectoryPage = ({ kind }: Props) => {
                 <button
                   key={t}
                   onClick={() => setParam("tag", t)}
-                  className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${tag === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                  className={`shrink-0 rounded-full px-4 py-2.5 text-sm font-semibold ${tag === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
                 >
                   {t}
                 </button>
@@ -266,7 +256,7 @@ const DirectoryPage = ({ kind }: Props) => {
                     <button
                       key={key as string}
                       onClick={() => setParam(key as string, "")}
-                      className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground"
+                      className="inline-flex items-center gap-1 rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground"
                     >
                       {value} <X className="h-3 w-3" />
                     </button>
@@ -276,18 +266,11 @@ const DirectoryPage = ({ kind }: Props) => {
             )}
 
             {items.length === 0 && !loading ? (
-              <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
-                <h2 className="font-heading text-lg font-semibold text-foreground">Nothing here yet</h2>
-                <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                  Be the first to appear in the {config.label.toLowerCase()}. It is free and takes under two minutes.
-                </p>
-                <Link
-                  to={`${config.path}/new`}
-                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-                >
-                  <Plus className="h-4 w-4" /> {config.ctaPost}
-                </Link>
-              </div>
+              <EmptyState
+                title={activeFilters || q ? "Nothing matches those filters" : "Be the first listed here"}
+                line={activeFilters || q ? "Try another county, or clear the search." : "It is free and takes about two minutes. Clients call or WhatsApp you directly."}
+                action={{ to: `${config.path}/new`, label: config.ctaPost }}
+              />
             ) : (
               <div className={gridClassFor(kind)}>
                 {items.map((p) => (
@@ -307,6 +290,7 @@ const DirectoryPage = ({ kind }: Props) => {
             )}
           </div>
         </div>
+        <OtherServices except={config.path} />
       </main>
       <Footer />
     </div>

@@ -1,5 +1,5 @@
 import {
-  BriefcaseBusiness, Building2, CalendarDays, Car, Code2, Dumbbell, GraduationCap,
+  BriefcaseBusiness, Car, Code2, Dumbbell, GraduationCap,
   Hotel, Palmtree, PartyPopper, Scissors, Sparkles, Stethoscope, UtensilsCrossed, Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -23,7 +23,11 @@ export const DIRECTORY_NAV_LINKS: SiteNavLink[] = [
 ];
 
 export const MORE_NAV_LINKS = [
-  { to: "/events", label: "Events", icon: CalendarDays },
-  { to: "/banners", label: "Banners", icon: Building2 },
-  { to: "/business-profile", label: "Business Profiles", icon: Building2 },
+  { to: "/events", label: "Events" },
+  { to: "/banners", label: "Banner adverts" },
+  { to: "/advertise", label: "Advertise with us" },
+  { to: "/blog", label: "Guides and tips" },
+  { to: "/safety-tips", label: "Safety tips" },
+  { to: "/faqs", label: "Common questions" },
+  { to: "/about", label: "About us" },
 ];

@@ -12,7 +12,7 @@ type Politician = {
 const SEATS = [
   { label: "Governors", position: "Governor" },
   { label: "Senators", position: "Senator" },
-  { label: "Women reps", position: "Women Representative" },
+  { label: "Women reps", position: "Woman Rep" },
   { label: "MPs", position: "MP" },
   { label: "MCAs", position: "MCA" },
 ];
@@ -22,8 +22,9 @@ const PoliticiansSpotlight = () => {
   const people = useMemo(() => {
     const score = (p: Politician) => (p.featured ? 2 : 0) + (p.verified ? 1 : 0);
     return (politicians as Politician[])
-      .filter((p) => p.photo && !p.photo.includes("ui-avatars.com"))
-      .map((p) => ({ p: getAccuratePoliticianProfile(p) as Politician, rank: score(p) + Math.random() * 0.1 }))
+      .map((p) => getAccuratePoliticianProfile(p) as Politician)
+      .filter((p) => p.photo)
+      .map((p) => ({ p, rank: score(p) + Math.random() * 0.1 }))
       .sort((a, b) => b.rank - a.rank)
       .slice(0, 30)
       .map(({ p }) => p);

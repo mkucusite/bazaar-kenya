@@ -192,7 +192,7 @@ export const headerActionFor = (pathname: string, search = ""): { label: string;
 
   if (pathname.startsWith("/events")) return { label: "Host event", href: "/events/new" };
   if (pathname.startsWith("/politicians") || pathname.startsWith("/politics"))
-    return { label: "Campaign", href: "/create-banner" };
+    return { label: "Campaign", href: "/politics/new" };
   if (pathname.startsWith("/digital-store")) return { label: "Sell file", href: "/digital-store/new" };
   if (pathname.startsWith("/banners")) return { label: "Advertise", href: "/banners/new" };
   // Multipurpose site: the default is not "Sell" — it's the publish hub.

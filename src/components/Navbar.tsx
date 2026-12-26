@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Menu, Search, Camera, Plus, MapPin, ChevronDown, Clock, TrendingUp, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Menu, Search, Plus, MapPin, ChevronDown, Clock, TrendingUp } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import UserSidebar from "./UserSidebar";
@@ -11,7 +11,7 @@ import { getAdPath } from "@/lib/ad-links";
 import { CATEGORIES } from "@/data/mockData";
 import { headerActionFor } from "@/lib/intent";
 import type { Tables } from "@/integrations/supabase/types";
-import { DIRECTORY_NAV_LINKS } from "@/data/navigation";
+import { DIRECTORY_NAV_LINKS, MORE_NAV_LINKS } from "@/data/navigation";
 
 const toSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -27,36 +27,20 @@ const desktopNavLinks: NavItem[] = [
   { to: "/search", label: "Marketplace", mega: "categories" },
   { to: "/services", label: "Services", mega: "directory" },
   { to: "/politics", label: "Politics", mega: "politics" },
-  { to: "/digital-store", label: "Digital" },
-  { to: "/advertise", label: "More", mega: "more" },
+  { to: "/digital-store", label: "Digital store" },
+  { to: "/about", label: "More", mega: "more" },
 ];
 
 const politicsLinks = [
-  { to: "/politicians", label: "All Politicians", desc: "Browse every aspirant in one place" },
-  { to: "/politicians?position=Governor", label: "Governors 2027", desc: "47 county governor races" },
-  { to: "/politicians?position=Senator", label: "Senators 2027", desc: "Senate aspirants by county" },
-  { to: "/politicians?position=Women%20Representative", label: "Women Reps 2027", desc: "Women representative race" },
-  { to: "/politicians?position=MP", label: "MPs 2027", desc: "Constituency contests" },
-  { to: "/politicians?position=MCA", label: "MCAs 2027", desc: "Ward-level aspirants" },
-  { to: "/politics", label: "Political Parties", desc: "Party profiles and manifestos" },
-  { to: "/blog?category=Politics", label: "Politics Blog", desc: "Analysis & election guides" },
+  { to: "/politics", label: "Politics home", desc: "Seats, campaigns, counties and parties" },
+  { to: "/politicians", label: "All politicians", desc: "Search every profile" },
+  { to: "/politicians?position=Governor", label: "Governors", desc: "47 county races" },
+  { to: "/politicians?position=Senator", label: "Senators", desc: "Senate seats by county" },
+  { to: "/politicians?position=Woman%20Rep", label: "Woman reps", desc: "One seat per county" },
+  { to: "/politicians?position=MP", label: "MPs", desc: "Constituency seats" },
+  { to: "/politicians?position=MCA", label: "MCAs", desc: "Ward seats" },
+  { to: "/politics/new", label: "Post your campaign", desc: "Your photo, promises and contacts" },
 ];
-
-const moreLinks = [
-  { to: "/politicians", label: "2027 Aspirants" },
-  { to: "/banners", label: "Banners" },
-  { to: "/business-profile", label: "Business Profiles" },
-  { to: "/alerts", label: "Search Alerts" },
-  { to: "/about", label: "About Us" },
-  { to: "/faqs", label: "FAQs" },
-  { to: "/safety-tips", label: "Safety Tips" },
-  { to: "/terms", label: "Terms" },
-  { to: "/privacy", label: "Privacy" },
-];
-
-
-
-
 
 const Navbar = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -64,7 +48,6 @@ const Navbar = () => {
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -88,6 +71,12 @@ const Navbar = () => {
       if (raw) setRecentSearches(JSON.parse(raw));
     } catch {}
   }, []);
+
+  // The header box always shows what the results page is showing.
+  useEffect(() => {
+    setSearchQuery(location.pathname === "/search" ? new URLSearchParams(location.search).get("q") || "" : "");
+    setShowSuggestions(false);
+  }, [location.pathname, location.search]);
 
   const saveRecentSearch = (term: string) => {
     const clean = term.trim();
@@ -135,7 +124,6 @@ const Navbar = () => {
       limit(5);
 
       setSuggestions(data as SearchSuggestion[] || []);
-      setShowSuggestions(true);
     }, 180);
 
     return () => window.clearTimeout(timer);
@@ -152,25 +140,6 @@ const Navbar = () => {
     saveRecentSearch(term);
     navigate(`/search?q=${encodeURIComponent(term)}`);
     setShowSuggestions(false);
-  };
-
-  const handleCameraClick = () => {
-    cameraInputRef.current?.click();
-  };
-
-  const handleCameraSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (file.size > 25 * 1024 * 1024) {
-      navigate(`/search`);
-      return;
-    }
-
-    const baseName = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").trim();
-    if (baseName) saveRecentSearch(baseName);
-    navigate(`/search?q=${encodeURIComponent(baseName || "")}`);
   };
 
   const handleSelectSuggestion = (ad: SearchSuggestion) => {
@@ -192,7 +161,7 @@ const Navbar = () => {
                     {item.mega && <ChevronDown className="w-3.5 h-3.5 opacity-60" />}
                   </Link>
                   {item.mega === "categories" && (
-                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 z-50">
+                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 group-focus-within/nav:visible group-focus-within/nav:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 z-50">
                       <div className="w-[680px] bg-card border border-border/60 rounded-2xl shadow-2xl p-4 grid grid-cols-3 gap-1">
                         {CATEGORIES.slice(0, 12).map((c) => (
                           <Link
@@ -201,14 +170,14 @@ const Navbar = () => {
                             className="rounded-lg px-3 py-2 text-sm text-foreground hover:bg-primary/5 hover:text-primary transition-colors"
                           >
                             <span className="font-medium">{c.name}</span>
-                            <span className="block text-[11px] text-muted-foreground truncate">{c.subcategories.slice(0, 2).join(" • ")}</span>
+                            <span className="block text-[13px] text-muted-foreground truncate">{c.subcategories.slice(0, 2).join(" • ")}</span>
                           </Link>
                         ))}
                       </div>
                     </div>
                   )}
                   {item.mega === "politics" && (
-                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50">
+                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 group-focus-within/nav:visible group-focus-within/nav:opacity-100 transition-all duration-150 absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50">
                       <div className="w-[560px] bg-card border border-border/60 rounded-2xl shadow-2xl p-3 grid grid-cols-2 gap-1">
                         {politicsLinks.map((p) => (
                           <Link
@@ -217,14 +186,14 @@ const Navbar = () => {
                             className="rounded-lg px-3 py-2 text-sm text-foreground hover:bg-primary/5 hover:text-primary transition-colors"
                           >
                             <span className="font-medium block">{p.label}</span>
-                            <span className="block text-[11px] text-muted-foreground truncate">{p.desc}</span>
+                            <span className="block text-[13px] text-muted-foreground truncate">{p.desc}</span>
                           </Link>
                         ))}
                       </div>
                     </div>
                   )}
                   {item.mega === "directory" && (
-                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 z-50">
+                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 group-focus-within/nav:visible group-focus-within/nav:opacity-100 transition-all duration-150 absolute left-0 top-full pt-2 z-50">
                        <div className="w-[680px] bg-card border border-border/60 rounded-md shadow-2xl p-3 grid grid-cols-3 gap-1">
                          {DIRECTORY_NAV_LINKS.map((d) => (
                           <Link
@@ -233,7 +202,7 @@ const Navbar = () => {
                             className="rounded-lg px-3 py-2 text-sm text-foreground hover:bg-primary/5 hover:text-primary transition-colors"
                           >
                             <span className="font-medium block">{d.label}</span>
-                            <span className="block text-[11px] text-muted-foreground truncate">{d.desc}</span>
+                            <span className="block text-[13px] text-muted-foreground truncate">{d.desc}</span>
                           </Link>
                         ))}
                       </div>
@@ -241,9 +210,9 @@ const Navbar = () => {
                   )}
 
                   {item.mega === "more" && (
-                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 transition-all duration-150 absolute right-0 top-full pt-2 z-50">
+                    <div className="invisible opacity-0 group-hover/nav:visible group-hover/nav:opacity-100 group-focus-within/nav:visible group-focus-within/nav:opacity-100 transition-all duration-150 absolute right-0 top-full pt-2 z-50">
                       <div className="w-60 bg-card border border-border/60 rounded-2xl shadow-2xl py-2">
-                        {moreLinks.map((m) => (
+                        {MORE_NAV_LINKS.map((m) => (
                           <Link key={m.to} to={m.to} className="block px-4 py-2 text-sm text-foreground hover:bg-primary/5 hover:text-primary transition-colors">
                             {m.label}
                           </Link>
@@ -277,21 +246,13 @@ const Navbar = () => {
                 type="text"
                 placeholder="Search for anything..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setShowSuggestions(true); }}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                 className="h-11 w-full rounded-md border border-input bg-muted/40 pl-4 pr-40 text-sm text-foreground placeholder:text-muted-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               
               <div className="absolute right-2 flex items-center gap-1">
-                <button
-                  type="button"
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-background hover:text-foreground transition-colors"
-                  onClick={handleCameraClick}
-                  aria-label="Search by photo"
-                >
-                  <Camera className="w-4 h-4" />
-                </button>
                 <button type="submit" className="flex h-8 items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors">
                   <Search className="w-4 h-4" />
                   <span>Search</span>
@@ -432,16 +393,13 @@ const Navbar = () => {
                 type="text"
                 placeholder="Search for anything..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setShowSuggestions(true); }}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                 className="w-full h-11 pl-4 pr-24 rounded-xl border border-input bg-muted/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 text-base"
               />
               
               <div className="absolute right-1.5 flex items-center gap-0.5">
-                <button type="button" className="p-1.5 text-muted-foreground" onClick={handleCameraClick} aria-label="Search by photo">
-                  <Camera className="w-4 h-4" />
-                </button>
                 <button type="submit" className="p-2 bg-primary text-primary-foreground rounded-lg" aria-label="Search">
                   <Search className="w-3.5 h-3.5" />
                 </button>
@@ -464,7 +422,7 @@ const Navbar = () => {
                           <img src={ad.images?.[0] || "/placeholder.svg"} alt={ad.title} className="w-10 h-9 rounded-md object-cover flex-shrink-0" />
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-medium text-foreground truncate">{ad.title}</p>
-                            <p className="text-[11px] text-muted-foreground truncate">{ad.town ? `${ad.town}, ${ad.county}` : ad.county}</p>
+                            <p className="text-[13px] text-muted-foreground truncate">{ad.town ? `${ad.town}, ${ad.county}` : ad.county}</p>
                           </div>
                         </button>
                       ))}
@@ -532,15 +490,6 @@ const Navbar = () => {
           )}
         </div>
       </nav>
-
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={handleCameraSelected} />
-      
 
       <UserSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </>);
