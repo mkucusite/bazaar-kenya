@@ -1,108 +1,109 @@
-import { useState, useEffect } from "react";
-import SEOHead from "@/components/SEOHead";
-import { useNavigate } from "react-router-dom";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useState, type FormEvent } from "react";
+import { Loader2, Trash2 } from "lucide-react";
+import AccountLayout from "@/components/account/AccountLayout";
+import Loading from "@/components/account/Loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/contexts/AuthContext";
 import { CATEGORIES, KENYA_COUNTIES } from "@/data/mockData";
-import { toast } from "@/hooks/use-toast";
-import { Bell, Plus, Trash2, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
+import { toast } from "sonner";
+
+const selectClass = "mt-1.5 h-12 w-full rounded-lg border border-input bg-background px-3 text-base";
 
 const AlertsPage = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [alerts, setAlerts] = useState<any[]>([]);
+  const [alerts, setAlerts] = useState<Tables<"alerts">[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState("");
   const [county, setCounty] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    const fetchAlerts = async () => {
-      const { data } = await supabase.from("alerts").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
+    supabase.from("alerts").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).then(({ data, error }) => {
+      if (error) toast.error("Your alerts could not load. Please refresh.");
       setAlerts(data || []);
       setLoading(false);
-    };
-    fetchAlerts();
+    });
   }, [user]);
 
-  if (!user) { navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); return null; }
-
-  const createAlert = async () => {
-    if (!keyword.trim()) return;
-    const { data, error } = await supabase.from("alerts").insert({ user_id: user.id, keyword: keyword.trim(), category: category || null, county: county || null } as any).select().single();
-    if (!error && data) { setAlerts([data, ...alerts]); setKeyword(""); setCategory(""); setCounty(""); toast({ title: "Alert created!" }); }
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !keyword.trim()) return;
+    setSaving(true);
+    const { data, error } = await supabase.from("alerts").insert({ user_id: user.id, keyword: keyword.trim(), category: category || null, county: county || null }).select().single();
+    setSaving(false);
+    if (error) { toast.error("The alert was not saved", { description: error.message }); return; }
+    setAlerts((list) => [data, ...list]);
+    setKeyword(""); setCategory(""); setCounty("");
+    toast.success("Alert is on");
   };
 
-  const deleteAlert = async (id: string) => {
-    await supabase.from("alerts").delete().eq("id", id);
-    setAlerts(alerts.filter((a) => a.id !== id));
+  const remove = async (id: string) => {
+    const { error } = await supabase.from("alerts").delete().eq("id", id);
+    if (error) { toast.error("The alert was not removed"); return; }
+    setAlerts((list) => list.filter((a) => a.id !== id));
+  };
+
+  const setOn = async (id: string, on: boolean) => {
+    const { error } = await supabase.from("alerts").update({ is_active: on }).eq("id", id);
+    if (error) { toast.error("The alert was not changed"); return; }
+    setAlerts((list) => list.map((a) => (a.id === id ? { ...a, is_active: on } : a)));
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <SEOHead title="Manage Alerts — Get Notified" description="Set up keyword alerts on KenyaAdvert. Get notified when new ads matching your interests are posted across all 47 counties." canonical="https://www.kenyaadverts.com/alerts" keywords="ad alerts Kenya, notifications KenyaAdvert, keyword alerts classifieds, new listing alerts, price alerts Kenya, deal notifications, saved searches Kenya" />
-      <Navbar />
-      <div className="container-app py-8">
-        <div className="max-w-2xl mx-auto">
-          <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-6">Manage Alerts</h1>
-          <div className="bg-card rounded-xl border border-border/60 p-5 mb-8">
-            <h3 className="font-heading font-semibold text-sm text-foreground mb-4">Create New Alert</h3>
-            <div className="space-y-3">
-              <div>
-                <Label className="text-xs">Keyword</Label>
-                <Input placeholder='e.g. "Toyota Vitz Nairobi"' value={keyword} onChange={(e) => setKeyword(e.target.value)} className="mt-1.5 h-10" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">Category (optional)</Label>
-                  <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full h-10 mt-1.5 px-3 rounded-lg border border-input bg-background text-sm">
-                    <option value="">Any</option>
-                    {CATEGORIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <Label className="text-xs">County (optional)</Label>
-                  <select value={county} onChange={(e) => setCounty(e.target.value)} className="w-full h-10 mt-1.5 px-3 rounded-lg border border-input bg-background text-sm">
-                    <option value="">Any</option>
-                    {KENYA_COUNTIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-              </div>
-              <Button onClick={createAlert} disabled={!keyword.trim()} className="h-9 text-sm"><Plus className="w-4 h-4 mr-1" /> Create Alert</Button>
-            </div>
+    <AccountLayout title="Search alerts" line="Tell us what you want. When someone posts it, you get a notification here on the site.">
+      <form onSubmit={create} className="rounded-2xl border border-border bg-card p-5 md:p-7">
+        <div className="grid gap-4 md:grid-cols-[1.6fr_1fr_1fr]">
+          <div>
+            <Label htmlFor="alert-word">What are you looking for?</Label>
+            <Input id="alert-word" placeholder="Toyota Vitz" value={keyword} maxLength={80} onChange={(e) => setKeyword(e.target.value)} className="mt-1.5 h-12 text-base" />
           </div>
-          {loading ? (
-            <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
-          ) : alerts.length === 0 ? (
-            <div className="text-center py-10 text-muted-foreground text-sm">No alerts yet. Create one above.</div>
-          ) : (
-            <div className="space-y-2">
-              {alerts.map((alert) => (
-                <div key={alert.id} className="bg-card rounded-xl border border-border/60 p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center flex-shrink-0">
-                      <Bell className="w-4 h-4 text-primary" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-sm text-foreground">{alert.keyword}</p>
-                      <p className="text-xs text-muted-foreground">{[alert.category, alert.county].filter(Boolean).join(" · ") || "All categories & counties"}</p>
-                    </div>
-                  </div>
-                  <Button variant="ghost" size="sm" onClick={() => deleteAlert(alert.id)} className="text-destructive h-8 w-8 p-0"><Trash2 className="w-4 h-4" /></Button>
-                </div>
-              ))}
-            </div>
-          )}
+          <div>
+            <Label htmlFor="alert-category">Category</Label>
+            <select id="alert-category" value={category} onChange={(e) => setCategory(e.target.value)} className={selectClass}>
+              <option value="">Any category</option>
+              {CATEGORIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="alert-county">County</Label>
+            <select id="alert-county" value={county} onChange={(e) => setCounty(e.target.value)} className={selectClass}>
+              <option value="">All of Kenya</option>
+              {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
         </div>
-      </div>
-      <Footer />
-    </div>
+        <Button type="submit" disabled={!keyword.trim() || saving} className="mt-5 h-12 px-6 font-bold">
+          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create alert
+        </Button>
+      </form>
+
+      <h2 className="mt-9 font-heading text-xl font-bold text-foreground">Your alerts</h2>
+      {loading ? <Loading /> : alerts.length === 0 ? (
+        <p className="mt-2 text-base text-muted-foreground">None yet. Keep the words short: "iPhone 13" finds more than a full sentence.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-border border-y border-border">
+          {alerts.map((a) => (
+            <li key={a.id} className="flex items-center gap-4 py-3.5">
+              <div className={`min-w-0 flex-1 ${a.is_active === false ? "opacity-55" : ""}`}>
+                <p className="truncate font-semibold text-foreground">{a.keyword}</p>
+                <p className="text-sm text-muted-foreground">{[a.category || "Any category", a.county || "All of Kenya"].join(", ")}</p>
+              </div>
+              <Switch checked={a.is_active !== false} onCheckedChange={(on) => setOn(a.id, on)} aria-label={`Alert for ${a.keyword}`} />
+              <button type="button" onClick={() => remove(a.id)} aria-label={`Delete alert for ${a.keyword}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                <Trash2 className="h-[18px] w-[18px]" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </AccountLayout>
   );
 };
 

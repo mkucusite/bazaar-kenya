@@ -17,7 +17,7 @@ const GrowBanner = () => {
           <h2 className="text-balance font-heading text-3xl font-bold leading-[1.08] tracking-tight md:text-[40px]">Got something to sell?</h2>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/post-ad" className="inline-flex h-12 items-center rounded-xl bg-primary px-6 font-bold text-primary-foreground transition-opacity hover:opacity-90">Post an ad</Link>
-            <Link to="/subscriptions" className="inline-flex h-12 items-center rounded-xl border border-foreground/25 px-6 font-bold transition-colors hover:border-foreground">View packages</Link>
+            <Link to="/advertise" className="inline-flex h-12 items-center rounded-xl border border-foreground/25 px-6 font-bold transition-colors hover:border-foreground">See advert prices</Link>
             {ready && <button type="button" onClick={install} className="h-12 px-2 font-bold underline underline-offset-4">Install the app</button>}
           </div>
         </div>

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import SEOHead from "@/components/SEOHead";
+import { Link } from "react-router-dom";
+import AccountLayout from "@/components/account/AccountLayout";
+import Loading from "@/components/account/Loading";
+import FirstListing from "@/components/FirstListing";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -17,19 +17,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
-import {
-  Loader2,
-  BarChart3,
-  Eye,
-  MousePointerClick,
-  Calendar,
-  ExternalLink,
-  PlusCircle,
-  PenLine,
-  Trash2,
-  ImagePlus,
-  X,
-} from "lucide-react";
+import { ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import PayDialog from "@/components/PayDialog";
+import { getPrice, useSiteConfig } from "@/hooks/use-site-config";
+import { BANNER_PAGE_PRICES, POLITICS_PAGE_PRICES } from "@/lib/promotion";
 import RichDescriptionEditor from "@/components/RichDescriptionEditor";
 import { uploadBanner } from "@/services/uploadService";
 
@@ -58,29 +49,34 @@ type Campaign = {
   is_voting_enabled?: boolean | null;
 };
 
-const statusStyles: Record<string, string> = {
-  active: "bg-primary/10 text-primary",
-  pending_payment: "bg-accent/20 text-accent-foreground",
-  payment_failed: "bg-destructive/10 text-destructive",
-  expired: "bg-muted text-muted-foreground",
-  paused: "bg-muted text-muted-foreground",
-};
-
-const pkgNames: Record<string, string> = {
-  basic_banner: "Basic Banner",
-  featured_business: "Featured Business",
-  category_sponsor: "Category Sponsor",
+const statusNames: Record<string, string> = {
+  active: "Live",
+  pending_payment: "Waiting for payment",
+  payment_failed: "Payment failed",
+  expired: "Ended",
+  paused: "Paused",
 };
 
 const positionNames: Record<string, string> = {
-  homepage_top: "Homepage Top",
-  search_results: "Search Results",
-  category_top: "Category Top",
+  homepage_top: "Homepage",
+  search_results: "Search results",
+  category_top: "Top of a category",
 };
 
+/** Placements sold on the Advertise page run for 30 days. */
+const PLACEMENTS: Record<string, [string, number]> = {
+  basic_banner: ["campaign_basic_banner_price", 500],
+  featured_business: ["campaign_featured_business_price", 1000],
+  category_sponsor: ["campaign_category_sponsor_price", 2000],
+};
+
+const statusOf = (c: Campaign) => (c.status === "active" && c.ends_at && new Date(c.ends_at).getTime() < Date.now() ? "expired" : c.status);
+const canPay = (c: Campaign) => statusOf(c) !== "active" && (c.package_type === "banner_creation" || c.package_type in PLACEMENTS) && ["pending_payment", "payment_failed", "expired"].includes(statusOf(c));
+
 const MyCampaignsPage = () => {
+  const { data: config } = useSiteConfig();
+  const [paying, setPaying] = useState<Campaign | null>(null);
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -90,7 +86,6 @@ const MyCampaignsPage = () => {
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [editBusinessName, setEditBusinessName] = useState("");
   const [editTargetUrl, setEditTargetUrl] = useState("");
-  const [editPosition, setEditPosition] = useState("homepage_top");
   const [editDescription, setEditDescription] = useState("");
   const [editImageFiles, setEditImageFiles] = useState<File[]>([]);
   const [editImagePreviews, setEditImagePreviews] = useState<string[]>([]);
@@ -129,7 +124,6 @@ const MyCampaignsPage = () => {
     setEditingCampaign(campaign);
     setEditBusinessName(campaign.business_name || "");
     setEditTargetUrl(campaign.target_url || "");
-    setEditPosition(campaign.position || "homepage_top");
     setEditDescription(campaign.description || "");
     setEditImageFiles([]);
     setEditImagePreviews((campaign.gallery_images && campaign.gallery_images.length > 0) ? campaign.gallery_images.slice(0, 3) : (campaign.banner_image ? [campaign.banner_image] : []));
@@ -183,7 +177,6 @@ const MyCampaignsPage = () => {
     const updatePayload: any = {
       business_name: businessName,
       target_url: targetUrl || `https://www.kenyaadverts.com/banners`,
-      position: editPosition,
       description: editDescription.trim() || null,
       banner_image: galleryImages[0] || editingCampaign.banner_image,
       gallery_images: galleryImages,
@@ -247,125 +240,42 @@ const MyCampaignsPage = () => {
     toast({ title: "Campaign deleted" });
   };
 
-  if (!user) {
-    return (
-      <>
-        <Navbar />
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="text-center space-y-4">
-            <p className="text-muted-foreground">Please sign in to view your campaigns.</p>
-            <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)}>Sign In</Button>
-          </div>
-        </div>
-        <Footer />
-      </>
-    );
-  }
-
   return (
-    <>
-      <SEOHead title="My Campaigns" description="View and manage your advertising campaigns on KenyaAdvert." />
-      <Navbar />
-      <main className="min-h-screen bg-background py-6 md:py-10">
-        <div className="container-app max-w-4xl">
-          <div className="flex items-center justify-between mb-6">
-            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">My Campaigns</h1>
-            <Button onClick={() => navigate("/advertise")} className="gap-2">
-              <PlusCircle className="w-4 h-4" /> New Campaign
-            </Button>
-          </div>
-
-          {loading ? (
-            <div className="flex justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            </div>
-          ) : campaigns.length === 0 ? (
-            <div className="text-center py-16 bg-card rounded-xl border border-border">
-              <BarChart3 className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
-              <h2 className="text-lg font-semibold text-foreground mb-2">No campaigns yet</h2>
-              <p className="text-sm text-muted-foreground mb-4">Create your first advertising campaign to reach thousands of buyers.</p>
-              <Button onClick={() => navigate("/advertise")}>Create Campaign</Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {campaigns.map((c) => (
-                <div key={c.id} className="bg-card rounded-xl border border-border overflow-hidden">
-                  <div className="aspect-[4/1] bg-muted overflow-hidden">
-                    <img src={c.banner_image} alt={c.business_name} className="w-full h-full object-cover" width={1200} height={300} loading="lazy" decoding="async" />
-                  </div>
-                  <div className="p-4">
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div>
-                        <h3 className="font-semibold text-foreground">{c.business_name}</h3>
-                        <p className="text-xs text-muted-foreground">{pkgNames[c.package_type] || c.package_type}</p>
-                      </div>
-                      <span className={`px-2 py-0.5 rounded text-xs font-semibold uppercase ${statusStyles[c.status] || "bg-muted text-muted-foreground"}`}>
-                        {c.status.replace(/_/g, " ")}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-3 mb-3">
-                      <div className="bg-muted/50 rounded-lg p-3 text-center">
-                        <Eye className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
-                        <p className="text-lg font-bold text-foreground">{c.impressions.toLocaleString()}</p>
-                        <p className="text-xs text-muted-foreground">Impressions</p>
-                      </div>
-                      <div className="bg-muted/50 rounded-lg p-3 text-center">
-                        <MousePointerClick className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
-                        <p className="text-lg font-bold text-foreground">{c.clicks.toLocaleString()}</p>
-                        <p className="text-xs text-muted-foreground">Clicks</p>
-                      </div>
-                      <div className="bg-muted/50 rounded-lg p-3 text-center">
-                        <Calendar className="w-4 h-4 text-muted-foreground mx-auto mb-1" />
-                        <p className="text-xs font-medium text-foreground mt-1">
-                          {c.ends_at ? new Date(c.ends_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" }) : "N/A"}
-                        </p>
-                        <p className="text-xs text-muted-foreground">Expires</p>
-                      </div>
-                    </div>
-
-                    <a
-                      href={c.target_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-xs text-primary hover:underline truncate"
-                    >
-                      <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                      {c.target_url}
-                    </a>
-
-                    {c.starts_at && (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Running: {new Date(c.starts_at).toLocaleDateString("en-KE")} — {c.ends_at ? new Date(c.ends_at).toLocaleDateString("en-KE") : "Ongoing"}
-                      </p>
-                    )}
-
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-muted-foreground">Placement: {positionNames[c.position] || c.position}</span>
-                      <div className="ml-auto flex items-center gap-2">
-                        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => openEditDialog(c)}>
-                          <PenLine className="w-3.5 h-3.5" /> Edit
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          className="h-8 gap-1.5"
-                          onClick={() => handleDeleteCampaign(c)}
-                          disabled={deletingId === c.id}
-                        >
-                          {deletingId === c.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                          Delete
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
+    <AccountLayout title="My campaigns" line={campaigns.length ? "Banners and political pages you have posted, with how many people saw them." : undefined} action={campaigns.length ? { to: "/advertise", label: "New campaign" } : undefined}>
+      {loading ? <Loading /> : campaigns.length === 0 ? (
+        <FirstListing
+          title="Put your business in front of buyers"
+          line="A banner on the homepage, beside search results or at the top of a category, for 30 days."
+          action={{ to: "/advertise", label: "See banner prices" }}
+          points={["Pay once by M-Pesa", "Count views and clicks on this page", "Your first self-made banner page is free"]}
+        >
+          <Link to="/banners/new" className="inline-flex h-12 items-center rounded-xl border border-border px-6 font-bold hover:border-primary">Make a banner page</Link>
+        </FirstListing>
+      ) : (
+        <ul className="divide-y divide-border border-y border-border">
+          {campaigns.map((c) => (
+            <li key={c.id} className="grid gap-4 py-6 md:grid-cols-[260px_1fr] md:gap-6">
+              <img src={c.banner_image} alt="" className="aspect-[5/2] w-full rounded-xl bg-muted object-cover" loading="lazy" />
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-semibold text-foreground">{c.business_name}</h2>
+                <p className="mt-0.5 text-[15px] text-muted-foreground">
+                  <span className={`font-semibold ${statusOf(c) === "active" ? "text-primary" : c.status === "payment_failed" ? "text-destructive" : "text-foreground"}`}>{statusNames[statusOf(c)] || c.status.replace(/_/g, " ")}</span>
+                  {positionNames[c.position] && `, ${positionNames[c.position].toLowerCase()}`}
+                  {c.ends_at && statusOf(c) === "active" && `, until ${new Date(c.ends_at).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}`}
+                </p>
+                <p className="mt-2 text-[15px] text-foreground"><strong>{c.impressions.toLocaleString()}</strong> views, <strong>{c.clicks.toLocaleString()}</strong> clicks</p>
+                <div className="mt-3 flex items-center gap-2">
+                  {canPay(c) && <Button className="h-11 px-4 font-bold" onClick={() => setPaying(c)}>{statusOf(c) === "expired" ? "Run it again" : "Pay and publish"}</Button>}
+                  <Button variant="outline" className="h-11 px-4" onClick={() => openEditDialog(c)}>Edit</Button>
+                  <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground hover:text-destructive" aria-label={`Delete ${c.business_name}`} onClick={() => handleDeleteCampaign(c)} disabled={deletingId === c.id}>
+                    {deletingId === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-[18px] w-[18px]" />}
+                  </Button>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </main>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent>
@@ -432,20 +342,6 @@ const MyCampaignsPage = () => {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="campaign-position">Placement</Label>
-              <select
-                id="campaign-position"
-                value={editPosition}
-                onChange={(e) => setEditPosition(e.target.value)}
-                className="w-full h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm"
-              >
-                <option value="homepage_top">Homepage Top</option>
-                <option value="search_results">Search Results</option>
-                <option value="category_top">Category Top</option>
-              </select>
-            </div>
-
             {((editingCampaign?.category || "").toLowerCase() === "politician" || (editingCampaign?.category || "").toLowerCase() === "political") && (
               <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
                 <p className="text-xs font-semibold uppercase text-muted-foreground">Political campaign details</p>
@@ -492,8 +388,15 @@ const MyCampaignsPage = () => {
         </DialogContent>
       </Dialog>
 
-      <Footer />
-    </>
+      <PayDialog
+        open={!!paying} onOpenChange={(open) => !open && setPaying(null)} title="Pay and publish" item={paying?.business_name}
+        options={!paying ? [] : paying.package_type in PLACEMENTS
+          ? [{ amount: getPrice(config, ...PLACEMENTS[paying.package_type]), text: `${positionNames[paying.position] || "Banner"}, 30 days.` }]
+          : (["politician", "political"].includes(paying.category || "") ? POLITICS_PAGE_PRICES : BANNER_PAGE_PRICES).map((t) => ({ amount: t.price, text: `Live for ${t.days} days.` }))}
+        purchase={{ package_type: paying && paying.package_type in PLACEMENTS ? `banner_${paying.package_type}` : "banner_creation", banner_id: paying?.id }}
+        done="Your campaign is live" onPaid={loadCampaigns}
+      />
+    </AccountLayout>
   );
 };
 

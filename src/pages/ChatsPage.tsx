@@ -1,320 +1,193 @@
-import { useState, useEffect, useRef } from "react";
-import SEOHead from "@/components/SEOHead";
-import { useNavigate } from "react-router-dom";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Loader2, Send } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import AccountLayout from "@/components/account/AccountLayout";
+import Loading from "@/components/account/Loading";
+import FirstListing from "@/components/FirstListing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MessagesSquare, Send, Loader2, ArrowLeft, User } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
+import { getAdPath } from "@/lib/ad-links";
+import { priceLabel } from "@/lib/distinct-ads";
+import { toast } from "sonner";
 
-interface ConversationWithDetails {
-  id: string;
-  ad_id: string | null;
-  buyer_id: string;
-  seller_id: string;
-  updated_at: string;
-  ad_title?: string;
-  other_name?: string;
-  last_message?: string;
-  unread_count?: number;
-}
+type Message = Tables<"messages">;
+type ChatAd = Pick<Tables<"ads">, "id" | "slug" | "title" | "price" | "images">;
+interface Chat { id: string; updated_at: string | null; other: string; ad: ChatAd | null; last?: string; unread: boolean }
+
+const time = (d: string | null) => (d ? new Date(d).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" }) : "");
+const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short" }) : "");
 
 const ChatsPage = () => {
-  const { user, loading: authLoading } = useAuth();
-  const navigate = useNavigate();
-  const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
-  const [selectedConv, setSelectedConv] = useState<string | null>(null);
-  const [messages, setMessages] = useState<any[]>([]);
-  const [newMessage, setNewMessage] = useState("");
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const openId = params.get("c");
+  const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
+  const me = user?.id;
+  const current = chats.find((c) => c.id === openId);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user) { navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
-
-    const fetchConvs = async () => {
-      const { data: convs } = await supabase
+    if (!me) return;
+    const load = async () => {
+      const { data: rows, error } = await supabase
         .from("conversations")
-        .select("*")
-        .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+        .select("id,buyer_id,seller_id,updated_at,ads(id,slug,title,price,images)")
+        .or(`buyer_id.eq.${me},seller_id.eq.${me}`)
         .order("updated_at", { ascending: false });
-
-      if (!convs || convs.length === 0) {
-        setConversations([]);
-        setLoading(false);
-        return;
-      }
-
-      const enriched: ConversationWithDetails[] = await Promise.all(
-        convs.map(async (conv) => {
-          const otherId = conv.buyer_id === user.id ? conv.seller_id : conv.buyer_id;
-          const [adRes, profileRes, msgRes] = await Promise.all([
-            conv.ad_id
-              ? supabase.from("ads").select("title").eq("id", conv.ad_id).maybeSingle()
-              : Promise.resolve({ data: null }),
-            supabase.from("profiles").select("full_name").eq("id", otherId).maybeSingle(),
-            supabase
-              .from("messages")
-              .select("content,is_read,sender_id")
-              .eq("conversation_id", conv.id)
-              .order("created_at", { ascending: false })
-              .limit(1),
-          ]);
-
-          const unreadCount = msgRes.data?.filter(
-            (m: any) => m.sender_id !== user.id && !m.is_read
-          ).length || 0;
-
-          return {
-            ...conv,
-            ad_title: adRes.data?.title || "Conversation",
-            other_name: profileRes.data?.full_name || "User",
-            last_message: msgRes.data?.[0]?.content || "",
-            unread_count: unreadCount,
-          };
-        })
-      );
-
-      setConversations(enriched);
+      if (error) { toast.error("Your chats could not load. Please refresh."); setLoading(false); return; }
+      const list = await Promise.all((rows || []).map(async (row): Promise<Chat> => {
+        const [person, last] = await Promise.all([
+          supabase.from("profiles").select("full_name").eq("id", row.buyer_id === me ? row.seller_id : row.buyer_id).maybeSingle(),
+          supabase.from("messages").select("content,is_read,sender_id").eq("conversation_id", row.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        ]);
+        return {
+          id: row.id,
+          updated_at: row.updated_at,
+          other: person.data?.full_name || "KenyaAdvert user",
+          ad: row.ads as unknown as ChatAd | null,
+          last: last.data?.content,
+          unread: Boolean(last.data && last.data.sender_id !== me && !last.data.is_read),
+        };
+      }));
+      setChats(list);
       setLoading(false);
     };
-    fetchConvs();
-  }, [user, authLoading]);
+    load();
+  }, [me]);
 
   useEffect(() => {
-    if (!selectedConv) return;
-    const fetchMessages = async () => {
-      const { data } = await supabase
-        .from("messages")
-        .select("*")
-        .eq("conversation_id", selectedConv)
-        .order("created_at");
+    setMessages([]);
+    if (!openId || !me) return;
+    let live = true;
+    const add = (m: Message) => setMessages((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
+    const markRead = () => supabase.from("messages").update({ is_read: true }).eq("conversation_id", openId).neq("sender_id", me).eq("is_read", false).then(() => undefined);
+
+    supabase.from("messages").select("*").eq("conversation_id", openId).order("created_at").then(({ data }) => {
+      if (!live) return;
       setMessages(data || []);
-
-      if (user) {
-        await supabase
-          .from("messages")
-          .update({ is_read: true })
-          .eq("conversation_id", selectedConv)
-          .neq("sender_id", user.id)
-          .eq("is_read", false);
-      }
-    };
-    fetchMessages();
-
-    const channel = supabase
-      .channel(`chat-${selectedConv}`)
-      .on("postgres_changes", {
-        event: "INSERT",
-        schema: "public",
-        table: "messages",
-        filter: `conversation_id=eq.${selectedConv}`,
-      }, (payload) => {
-        setMessages((prev) => [...prev, payload.new]);
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedConv, user]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  if (authLoading || !user) return null;
-
-  const sendMessage = async () => {
-    if (!newMessage.trim() || !selectedConv || sending) return;
-    setSending(true);
-    const { error } = await supabase.from("messages").insert({
-      conversation_id: selectedConv,
-      sender_id: user.id,
-      content: newMessage.trim(),
+      setChats((list) => list.map((c) => (c.id === openId ? { ...c, unread: false } : c)));
+      markRead();
     });
 
-    if (!error) {
-      setNewMessage("");
-      await supabase
-        .from("conversations")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", selectedConv);
-    }
+    const channel = supabase
+      .channel(`chat-${openId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${openId}` }, ({ new: row }) => {
+        add(row as Message);
+        if ((row as Message).sender_id !== me) markRead();
+      })
+      .subscribe();
+    return () => { live = false; supabase.removeChannel(channel); };
+  }, [openId, me]);
+
+  // Scroll the messages only, never the whole page.
+  useEffect(() => { thread.current?.scrollTo({ top: thread.current.scrollHeight }); }, [messages]);
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    const content = text.trim();
+    if (!content || !openId || !me || sending) return;
+    setSending(true);
+    const { data, error } = await supabase.from("messages").insert({ conversation_id: openId, sender_id: me, content }).select().single();
     setSending(false);
+    if (error) { toast.error("Your message was not sent. Try again."); return; }
+    setText("");
+    setMessages((list) => (list.some((x) => x.id === data.id) ? list : [...list, data]));
+    setChats((list) => list.map((c) => (c.id === openId ? { ...c, last: content, updated_at: data.created_at } : c)));
+    await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", openId);
   };
 
-  const selectedConvData = conversations.find((c) => c.id === selectedConv);
-
-  const formatTime = (dateStr: string) =>
-    new Date(dateStr).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" });
-
-  const formatDate = (dateStr: string) =>
-    new Date(dateStr).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
-
-  // Group messages by date
-  const groupedMessages = messages.reduce<{ date: string; msgs: any[] }[]>((acc, msg) => {
-    const date = formatDate(msg.created_at);
-    const last = acc[acc.length - 1];
-    if (last && last.date === date) {
-      last.msgs.push(msg);
-    } else {
-      acc.push({ date, msgs: [msg] });
+  const days = useMemo(() => {
+    const groups: { date: string; items: Message[] }[] = [];
+    for (const m of messages) {
+      const date = day(m.created_at);
+      if (groups[groups.length - 1]?.date === date) groups[groups.length - 1].items.push(m);
+      else groups.push({ date, items: [m] });
     }
-    return acc;
-  }, []);
+    return groups;
+  }, [messages]);
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <SEOHead title="Messages — Chat with Buyers & Sellers" description="Chat securely with buyers and sellers on KenyaAdvert." canonical="https://www.kenyaadverts.com/chats" />
-      <Navbar />
-      <div className="flex-1 container-app py-4">
-        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-4">My Chats</h1>
+    <AccountLayout title="Chats">
+      {loading ? <Loading /> : chats.length === 0 ? (
+        <FirstListing
+          title="No chats yet"
+          line="Open any ad and press Chat to ask the seller a question. Replies come back here."
+          action={{ to: "/search", label: "Browse ads" }}
+          points={["Your phone number is not shared in a chat", "Meet in a public place and pay after you have seen the item"]}
+        />
+      ) : (
+        <div className="grid h-[calc(100dvh-270px)] min-h-[440px] overflow-hidden rounded-2xl border border-border bg-card md:grid-cols-[300px_minmax(0,1fr)]">
+          <ul className={`divide-y divide-border overflow-y-auto border-border md:block md:border-r ${openId ? "hidden" : ""}`}>
+            {chats.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => setParams({ c: c.id })} aria-current={c.id === openId || undefined} className={`flex w-full items-center gap-3 p-3.5 text-left transition-colors ${c.id === openId ? "bg-primary/10" : "hover:bg-muted/60"}`}>
+                  <img src={c.ad?.images?.[0] || "/placeholder.svg"} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-muted object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-semibold text-foreground">{c.other}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{day(c.updated_at)}</span>
+                    </span>
+                    <span className="block truncate text-sm text-muted-foreground">{c.ad?.title || "Ad removed"}</span>
+                    <span className={`block truncate text-sm ${c.unread ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{c.last || "No messages yet"}</span>
+                  </span>
+                  {c.unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary"><span className="sr-only">New message</span></span>}
+                </button>
+              </li>
+            ))}
+          </ul>
 
-        {loading ? (
-          <div className="flex justify-center py-20">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-          </div>
-        ) : conversations.length === 0 ? (
-          <div className="text-center py-20 bg-card rounded-2xl border border-border/60 shadow-sm">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-              <MessagesSquare className="w-7 h-7 text-primary" />
-            </div>
-            <p className="text-foreground font-medium mb-1">No conversations yet</p>
-            <p className="text-xs text-muted-foreground mb-4">Start chatting by clicking "Chat" on any ad listing</p>
-            <Button onClick={() => navigate("/")} size="sm">Browse Ads</Button>
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-[320px_1fr] gap-0 md:gap-0 h-[calc(100vh-180px)] bg-card rounded-2xl border border-border/60 shadow-sm overflow-hidden">
-            {/* Conversation list */}
-            <div className={`border-r border-border/60 flex flex-col ${selectedConv ? "hidden md:flex" : "flex"}`}>
-              <div className="p-3 border-b border-border/40">
-                <p className="text-xs font-medium text-muted-foreground ">Conversations</p>
-              </div>
-              <div className="flex-1 overflow-auto">
-                {conversations.map((conv) => (
-                  <button
-                    key={conv.id}
-                    onClick={() => setSelectedConv(conv.id)}
-                    className={`w-full text-left px-4 py-3.5 border-b border-border/30 hover:bg-muted/40 transition-colors flex items-start gap-3 ${selectedConv === conv.id ? "bg-primary/5 border-l-2 border-l-primary" : ""}`}
-                  >
-                    <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <User className="w-5 h-5 text-muted-foreground" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-medium text-sm text-foreground truncate">{conv.other_name}</p>
-                        <span className="text-xs text-muted-foreground flex-shrink-0">
-                          {new Date(conv.updated_at).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}
-                        </span>
-                      </div>
-                      <p className="text-xs text-primary truncate font-medium">{conv.ad_title}</p>
-                      <div className="flex items-center justify-between gap-2 mt-0.5">
-                        {conv.last_message && (
-                          <p className="text-xs text-muted-foreground truncate">{conv.last_message}</p>
-                        )}
-                        {(conv.unread_count || 0) > 0 && (
-                          <span className="w-5 h-5 bg-primary text-primary-foreground rounded-full text-xs flex items-center justify-center font-bold flex-shrink-0">
-                            {conv.unread_count}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+          {current ? (
+            <section aria-label={`Chat with ${current.other}`} className="flex min-h-0 min-w-0 flex-col">
+              <header className="flex items-center gap-3 border-b border-border p-3">
+                <button type="button" onClick={() => setParams({})} aria-label="All chats" className="flex h-11 w-9 items-center justify-center md:hidden"><ArrowLeft className="h-5 w-5" /></button>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate font-semibold text-foreground">{current.other}</h2>
+                  {current.ad && (
+                    <Link to={getAdPath({ id: current.ad.id, title: current.ad.title, slug: current.ad.slug || undefined })} className="block truncate text-sm text-primary hover:underline">
+                      {current.ad.title}, {priceLabel(current.ad.price)}
+                    </Link>
+                  )}
+                </div>
+              </header>
+              <div ref={thread} className="flex-1 overflow-y-auto bg-background px-4 py-4" aria-live="polite">
+                {messages.length === 0 && <p className="py-10 text-center text-[15px] text-muted-foreground">Say hello. Ask if it is still available and where you can see it.</p>}
+                {days.map((g) => (
+                  <div key={g.date}>
+                    <p className="my-3 text-center text-sm text-muted-foreground">{g.date}</p>
+                    {g.items.map((m) => {
+                      const mine = m.sender_id === me;
+                      return (
+                        <div key={m.id} className={`mb-2 flex ${mine ? "justify-end" : ""}`}>
+                          <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-[15px] leading-relaxed ${mine ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-muted text-foreground"}`}>
+                            <p className="whitespace-pre-wrap break-words">{m.content}</p>
+                            <p className={`text-right text-xs ${mine ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{time(m.created_at)}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 ))}
               </div>
-            </div>
-
-            {/* Chat area */}
-            <div className={`flex flex-col ${!selectedConv ? "hidden md:flex" : "flex"}`}>
-              {selectedConv ? (
-                <>
-                  {/* Chat header */}
-                  <div className="px-4 py-3 border-b border-border/60 flex items-center gap-3 bg-muted/20">
-                    <button onClick={() => setSelectedConv(null)} className="md:hidden p-1 -ml-1">
-                      <ArrowLeft className="w-5 h-5 text-foreground" />
-                    </button>
-                    <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                      <User className="w-4 h-4 text-primary" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{selectedConvData?.other_name}</p>
-                      <p className="text-xs text-primary truncate">{selectedConvData?.ad_title}</p>
-                    </div>
-                  </div>
-
-                  {/* Messages */}
-                  <div className="flex-1 overflow-auto px-4 py-4 bg-muted/10">
-                    {messages.length === 0 && (
-                      <div className="text-center py-12">
-                        <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-3">
-                          <MessagesSquare className="w-5 h-5 text-muted-foreground" />
-                        </div>
-                        <p className="text-sm text-muted-foreground">No messages yet. Say hi!</p>
-                      </div>
-                    )}
-                    {groupedMessages.map((group) => (
-                      <div key={group.date}>
-                        <div className="flex justify-center my-4">
-                          <span className="text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full">{group.date}</span>
-                        </div>
-                        {group.msgs.map((msg) => (
-                          <div key={msg.id} className={`flex mb-2 ${msg.sender_id === user.id ? "justify-end" : "justify-start"}`}>
-                            <div
-                              className={`max-w-[75%] px-3.5 py-2.5 text-sm leading-relaxed ${
-                                msg.sender_id === user.id
-                                  ? "bg-primary text-primary-foreground rounded-2xl rounded-br-md"
-                                  : "bg-card text-foreground rounded-2xl rounded-bl-md border border-border/40"
-                              }`}
-                            >
-                              <p>{msg.content}</p>
-                              <p className={`text-xs mt-1 text-right ${msg.sender_id === user.id ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                                {formatTime(msg.created_at)}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                    <div ref={messagesEndRef} />
-                  </div>
-
-                  {/* Input */}
-                  <div className="border-t border-border/60 p-3 flex gap-2 bg-card">
-                    <Input
-                      placeholder="Type a message..."
-                      value={newMessage}
-                      onChange={(e) => setNewMessage(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-                      className="h-10 rounded-full px-4"
-                    />
-                    <Button
-                      size="icon"
-                      onClick={sendMessage}
-                      disabled={sending || !newMessage.trim()}
-                      className="h-10 w-10 rounded-full flex-shrink-0"
-                    >
-                      <Send className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full text-center px-6">
-                  <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                    <MessagesSquare className="w-7 h-7 text-muted-foreground" />
-                  </div>
-                  <p className="text-foreground font-medium mb-1">Select a conversation</p>
-                  <p className="text-xs text-muted-foreground">Choose a chat from the left to start messaging</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-      <Footer />
-    </div>
+              <form onSubmit={send} className="flex gap-2 border-t border-border p-3">
+                <Input aria-label="Message" placeholder="Write a message" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} className="h-12 text-base" />
+                <Button type="submit" size="icon" aria-label="Send" disabled={sending || !text.trim()} className="h-12 w-12 shrink-0">
+                  {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                </Button>
+              </form>
+            </section>
+          ) : (
+            <p className={`place-content-center text-center text-base text-muted-foreground md:grid ${openId ? "grid" : "hidden"}`}>{openId ? "This chat is no longer here." : "Pick a chat to read it."}</p>
+          )}
+        </div>
+      )}
+    </AccountLayout>
   );
 };
 

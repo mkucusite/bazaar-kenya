@@ -144,7 +144,7 @@ async function blogPage(slug: string): Promise<Result> {
 }
 
 async function eventPage(slug: string): Promise<Result> {
-  const [e] = await rows(`events?is_published=eq.true&is_hidden_by_report=eq.false&slug=eq.${q(slug)}&select=*&limit=1`);
+  const [e] = await rows(`events?is_published=eq.true&is_hidden_by_report=eq.false&slug=eq.${q(slug)}&select=title,slug,description,cover_image,start_at,end_at,timezone,location,is_virtual,host_name,created_at,updated_at&limit=1`);
   if (!e) return null;
   const when = e.start_at ? new Date(e.start_at).toLocaleString("en-KE", { dateStyle: "full", timeStyle: "short", timeZone: e.timezone || "Africa/Nairobi" }) : "";
   return {
@@ -371,7 +371,7 @@ const HUBS: Record<string, { title: string; h1: string; description: string }> =
 };
 
 /** Real pages that are useful to people but not to search results. */
-const PRIVATE = new Set(["login", "register", "reset-password", "post-ad", "post", "my-ads", "credits", "favourites", "messages", "chats", "alerts", "notifications", "subscriptions", "admin", "settings", "my-campaigns", "my-events", "market"]);
+const PRIVATE = new Set(["login", "register", "reset-password", "post-ad", "post", "my-ads", "my-listings", "credits", "favourites", "messages", "chats", "alerts", "notifications", "subscriptions", "admin", "settings", "my-campaigns", "my-events", "market"]);
 
 /** Old addresses the app already forwards. */
 const MOVED: Record<string, string> = {

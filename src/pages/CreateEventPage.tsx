@@ -2,16 +2,13 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import SEOHead from "@/components/SEOHead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Calendar, ImagePlus, Link as LinkIcon, Loader2, MapPin, Tag, Ticket, X } from "lucide-react";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import FormPage, { FormSection } from "@/components/FormPage";
 import RichDescriptionEditor from "@/components/RichDescriptionEditor";
 import { uploadFile } from "@/services/uploadService";
 import { EVENT_TYPES } from "@/lib/eventTypes";
@@ -75,9 +72,9 @@ const CreateEventPage = () => {
       const coverUrl: string | null = uploadedImages[0] || null;
 
       const startISO = new Date(`${form.start_date}T${form.start_time || "11:00"}`).toISOString();
-      const endISO = form.end_time
-        ? new Date(`${form.start_date}T${form.end_time}`).toISOString()
-        : null;
+      const end = form.end_time ? new Date(`${form.start_date}T${form.end_time}`) : null;
+      if (end && end.toISOString() <= startISO) end.setDate(end.getDate() + 1); // Runs past midnight.
+      const endISO = end?.toISOString() || null;
 
       const { data, error } = await supabase
         .from("events" as any)
@@ -116,28 +113,16 @@ const CreateEventPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <SEOHead
-        title="Create an Event | KenyaAdvert"
-        description="Host your event on KenyaAdvert. Free or paid tickets via M-Pesa, instant share page."
-        canonical="https://www.kenyaadverts.com/events/new"
-      />
-      <Navbar />
-      <main className="container-app max-w-2xl py-6 md:py-10">
-        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-1">Create Event</h1>
-        <p className="mb-6 text-sm text-muted-foreground">
-          Beautifully simple event pages. Share, RSVP, and collect M-Pesa tickets.
-        </p>
-
-        <form onSubmit={onSubmit} className="space-y-5">
-          <Card className="overflow-hidden p-0">
-            <label className="relative block aspect-[16/9] w-full cursor-pointer overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
+    <FormPage title="Create an event" line="One page with your poster, date and place that people can share, reply to and buy tickets on." seoTitle="Create an Event | KenyaAdvert" canonical="https://www.kenyaadverts.com/events/new">
+        <form onSubmit={onSubmit} className="mt-8 space-y-8">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <label className="relative block aspect-[16/9] w-full cursor-pointer overflow-hidden bg-card">
               {coverPreviews[0] ? (
                 <img src={coverPreviews[0]} alt="Cover" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-primary/60">
-                  <ImagePlus className="h-12 w-12" />
-                  <span className="text-sm font-medium">Add up to 3 event images</span>
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-foreground">
+                  <ImagePlus className="h-7 w-7 text-primary" />
+                  <span className="text-sm font-medium">Add your poster, up to 3 pictures</span>
                 </div>
               )}
               <input
@@ -160,42 +145,41 @@ const CreateEventPage = () => {
                 ))}
               </div>
             )}
-          </Card>
+          </div>
 
+          <FormSection title="The event">
           <div>
-            <Label htmlFor="title" className="sr-only">Event name</Label>
+            <Label htmlFor="title">Event name</Label>
             <Input
               id="title"
-              placeholder="Event Name"
-              className="h-14 border-0 bg-transparent px-0 text-3xl font-bold shadow-none focus-visible:ring-0 placeholder:text-muted-foreground/50"
+              placeholder="Saturday Gospel Night"
+              className="mt-1.5"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               required
             />
           </div>
-
-          <Card className="space-y-4 p-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-1">
-                <Label className="flex items-center gap-1.5 text-xs"><Calendar className="h-3 w-3" />Date</Label>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div className="col-span-2 sm:col-span-1">
+                <Label className="mb-1.5 block">Date</Label>
                 <Input type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} required />
               </div>
               <div>
-                <Label className="text-xs">Start</Label>
+                <Label className="mb-1.5 block">Start</Label>
                 <Input type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} />
               </div>
               <div>
-                <Label className="text-xs">End</Label>
+                <Label className="mb-1.5 block">End</Label>
                 <Input type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} />
               </div>
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <Label className="flex items-center gap-1.5 text-xs"><MapPin className="h-3 w-3" />Location</Label>
-                <label className="flex items-center gap-2 text-xs">
+                <Label className="mb-1.5 block">Location</Label>
+                <label className="flex min-h-10 items-center gap-2">
                   <Switch checked={form.is_virtual} onCheckedChange={(v) => setForm({ ...form, is_virtual: v })} />
-                  Virtual
+                  Online event
                 </label>
               </div>
               {form.is_virtual ? (
@@ -214,23 +198,23 @@ const CreateEventPage = () => {
             </div>
 
             <div>
-              <Label className="text-xs">Host name</Label>
+              <Label className="mb-1.5 block">Host name</Label>
               <Input placeholder="Your name or organization" value={form.host_name} onChange={(e) => setForm({ ...form, host_name: e.target.value })} />
             </div>
 
             <div>
-              <Label className="text-xs">Description</Label>
+              <Label className="mb-1.5 block">Description</Label>
               <RichDescriptionEditor value={form.description} onChange={(description) => setForm({ ...form, description })} placeholder="What's the event about? Add paragraphs, bullets, schedules, speakers and contact details." />
             </div>
-          </Card>
+          </FormSection>
 
-          <Card className="space-y-4 p-4">
+          <FormSection title="Tickets and guests">
             <div>
-              <Label className="flex items-center gap-1.5 text-xs"><Tag className="h-3 w-3" />Event type</Label>
+              <Label className="mb-1.5 block">Event type</Label>
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 {EVENT_TYPES.map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -239,46 +223,44 @@ const CreateEventPage = () => {
             </div>
 
             <div className="flex items-center justify-between">
-              <Label className="flex items-center gap-1.5"><Ticket className="h-4 w-4" />Paid tickets</Label>
+              <Label >Paid tickets</Label>
               <Switch checked={form.is_paid} onCheckedChange={(v) => setForm({ ...form, is_paid: v })} />
             </div>
             {form.is_paid && (
               <div>
-                <Label className="text-xs">Ticket price (KSh)</Label>
+                <Label className="mb-1.5 block">Ticket price (KSh)</Label>
                 <Input type="number" min="1" value={form.ticket_price} onChange={(e) => setForm({ ...form, ticket_price: e.target.value })} />
-                <p className="mt-1 text-xs text-muted-foreground">Attendees pay via M-Pesa STK push.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Guests pay by M-Pesa when they book.</p>
               </div>
             )}
             <div>
-              <Label className="flex items-center gap-1.5 text-xs"><LinkIcon className="h-3 w-3" />External tickets link (optional)</Label>
+              <Label className="mb-1.5 block">Ticket link, if you sell them elsewhere</Label>
               <Input
                 type="url"
                 placeholder="https://eventbrite.com/..."
                 value={form.external_tickets_link}
                 onChange={(e) => setForm({ ...form, external_tickets_link: e.target.value })}
               />
-              <p className="mt-1 text-xs text-muted-foreground">Selling tickets elsewhere? Paste the link.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Buyers go straight to that site.</p>
             </div>
             <div>
-              <Label className="text-xs">Capacity (optional)</Label>
+              <Label className="mb-1.5 block">How many people can come</Label>
               <Input type="number" min="1" placeholder="Unlimited" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
             </div>
-            <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-4">
               <div>
-                <Label className="text-sm">List on the public Events page</Label>
-                <p className="mt-0.5 text-xs text-muted-foreground">If off, your event still works via direct link & SEO, but won't appear in the public events grid.</p>
+                <Label>Show on the Events page</Label>
+                <p className="mt-0.5 text-sm text-muted-foreground">Turn off to share it only by its link.</p>
               </div>
               <Switch checked={form.is_listed} onCheckedChange={(v) => setForm({ ...form, is_listed: v })} />
             </div>
-          </Card>
+          </FormSection>
 
-          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating...</> : "Create Event"}
+          <Button type="submit" className="h-12 w-full text-base font-bold sm:w-auto sm:px-10" disabled={submitting}>
+            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating</> : "Create event"}
           </Button>
         </form>
-      </main>
-      <Footer />
-    </div>
+    </FormPage>
   );
 };
 

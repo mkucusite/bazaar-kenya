@@ -12,6 +12,7 @@ import SEOHead from "@/components/SEOHead";
 import { supabase } from "@/integrations/supabase/client";
 import { timeUntil } from "@/lib/eventTypes";
 import { optimizeImageUrl } from "@/lib/image-utils";
+import { isPromoted, promotedFirst } from "@/lib/promotion";
 
 type EventRow = {
   id: string;
@@ -29,6 +30,8 @@ type EventRow = {
   attendee_count: number;
   views_count?: number;
   category: string | null;
+  promoted_until: string | null;
+  promotion_amount: number | null;
 };
 
 const FILTERS = [
@@ -55,7 +58,7 @@ const EventsPage = () => {
       const weekEnd = new Date(dayStart.getTime() + 7 * 86_400_000);
       let q = supabase
         .from("events" as any)
-        .select("id,slug,title,description,cover_image,start_at,end_at,location,is_virtual,host_name,ticket_price,is_paid,attendee_count,views_count,category")
+        .select("id,slug,title,description,cover_image,start_at,end_at,location,is_virtual,host_name,ticket_price,is_paid,attendee_count,views_count,category,promoted_until,promotion_amount")
         .eq("is_published", true)
         .eq("is_listed", true)
         .order("promoted_until", { ascending: false, nullsFirst: false })
@@ -68,7 +71,7 @@ const EventsPage = () => {
       if (filter === "paid") q = q.eq("is_paid", true);
       const { data } = await q;
       if (!mounted) return;
-      setEvents((data as any) || []);
+      setEvents(promotedFirst(((data as any) || []) as EventRow[], (a, b) => (filter === "past" ? -1 : 1) * a.start_at.localeCompare(b.start_at)));
       setLoading(false);
     })();
     return () => { mounted = false; };
@@ -127,6 +130,7 @@ const EventCard = ({ event }: { event: EventRow }) => {
       </div>
       <h2 className="mt-3 line-clamp-2 font-heading text-lg font-semibold leading-snug text-foreground group-hover:text-primary">{event.title}</h2>
       <p className="mt-1 text-[15px] text-muted-foreground">{format(start, "EEE, h:mm a")}{isPast ? "" : `, ${timeUntil(event.start_at)}`}</p>
+      {isPromoted(event) && <p className="text-sm font-semibold text-muted-foreground">Promoted</p>}
       <p className="line-clamp-1 text-[15px] text-muted-foreground">{event.is_virtual ? "Online" : event.location}</p>
       <p className="mt-1 font-bold text-foreground">{event.is_paid && event.ticket_price > 0 ? `KSh ${Number(event.ticket_price).toLocaleString()}` : "Free"}</p>
     </Link>

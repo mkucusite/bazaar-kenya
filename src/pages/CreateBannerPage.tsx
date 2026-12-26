@@ -2,21 +2,19 @@ import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
 import { supabase } from "@/integrations/supabase/client";
+import { BANNER_PAGE_PRICES, POLITICS_PAGE_PRICES } from "@/lib/promotion";
 import { useAuth } from "@/contexts/AuthContext";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import SEOHead from "@/components/SEOHead";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Card } from "@/components/ui/card";
-import { ImagePlus, Loader2, Megaphone, Phone, X } from "lucide-react";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import FormPage, { FormSection } from "@/components/FormPage";
 import RichDescriptionEditor from "@/components/RichDescriptionEditor";
 import { toast } from "sonner";
 import { uploadBanner } from "@/services/uploadService";
 import { useAdmin } from "@/hooks/use-admin";
-import { initiatePayment, verifyPayment } from "@/lib/payments";
+import { initiatePayment, waitForPayment } from "@/lib/payments";
 import { getPrice, useSiteConfig } from "@/hooks/use-site-config";
 
 const CATEGORIES = [
@@ -42,8 +40,7 @@ const KE_POSITIONS = [
   "Woman Representative","Member of County Assembly (MCA)","Ward Representative",
 ];
 
-const POLITICS_PRICE_TIERS = [1000, 3000, 5000];
-const OTHER_PRICE_TIERS = [500, 750, 1000];
+/** The days are granted by fulfil_payment in the database; keep both in step. */
 
 const CreateBannerPage = () => {
   const navigate = useNavigate();
@@ -129,6 +126,7 @@ const CreateBannerPage = () => {
       return;
     }
     setSubmitting(true);
+    let saved = false;
     try {
       const uploadedImages: string[] = [];
       for (const file of imgFiles) {
@@ -172,10 +170,10 @@ const CreateBannerPage = () => {
         .select("slug,id")
         .single();
       if (error) throw error;
-
+      saved = price > 0;
 
       if (price > 0) {
-        setPaymentMessage("Sending M-Pesa STK push...");
+        setPaymentMessage("Sending the payment to your phone");
         const result = await initiatePayment({
           phone: mpesaPhone,
           amount: price,
@@ -183,19 +181,15 @@ const CreateBannerPage = () => {
           banner_id: (data as any).id,
           user_id: user.id,
         });
-        toast.success("STK push sent — check your phone");
-        setPaymentMessage("Waiting for M-Pesa confirmation...");
-        const started = Date.now();
-        while (Date.now() - started < 120000) {
-          await new Promise((resolve) => window.setTimeout(resolve, 3000));
-          const status = await verifyPayment(result.transaction_id).catch(() => null);
-          if (status?.status === "completed") {
-            toast.success("Payment confirmed. Banner published!");
-            navigate(`/${form.category === "politician" ? "politics" : "banners"}/${(data as any).slug || (data as any).id}`);
-            return;
-          }
-          if (status?.status === "failed") throw new Error("M-Pesa payment failed");
+        toast.success("Check your phone and enter your M-Pesa PIN");
+        setPaymentMessage("Waiting for M-Pesa");
+        const status = await waitForPayment(result.transaction_id);
+        if (status === "completed") {
+          toast.success("Payment received. Your page is live.");
+          navigate(`/${form.category === "politician" ? "politics" : "banners"}/${(data as any).slug || (data as any).id}`);
+          return;
         }
+        if (status === "failed") throw new Error("The M-Pesa payment did not go through");
         toast.info("Payment is still pending. Your banner will publish automatically after confirmation.");
         navigate("/my-campaigns");
         return;
@@ -204,7 +198,11 @@ const CreateBannerPage = () => {
       toast.success(form.category === "politician" ? "Campaign published!" : "Banner published!");
       navigate(`/${form.category === "politician" ? "politics" : "banners"}/${(data as any).slug || (data as any).id}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create");
+      toast.error(err instanceof Error ? err.message : "Could not publish. Try again.");
+      if (saved) {
+        toast.info("Your page is saved. Pay for it here when you are ready.");
+        navigate("/my-campaigns");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -221,7 +219,7 @@ const CreateBannerPage = () => {
     return nonPoliticalCount === 0 ? 0 : priceTier;
   };
   const bannerPrice = calculateBannerPrice();
-  const priceTiers = isPolitician ? POLITICS_PRICE_TIERS : OTHER_PRICE_TIERS;
+  const priceTiers = isPolitician ? POLITICS_PAGE_PRICES : BANNER_PAGE_PRICES;
   useEffect(() => {
     // Reset tier when switching category
     setPriceTier(isPolitician ? 1000 : 500);
@@ -234,94 +232,19 @@ const CreateBannerPage = () => {
   }, [isPolitician]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <SEOHead title="Create a Banner | KenyaAdvert" description="Promote your business, event, or political campaign with a shareable banner page on KenyaAdvert." canonical="https://www.kenyaadverts.com/banners/new" />
-      <Navbar />
-      <main className="container-app max-w-2xl py-6 md:py-10">
-        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px] mb-1 flex items-center gap-2"><Megaphone className="h-7 w-7 text-primary" />{isPoliticalFlow ? "Create Political Campaign" : "Create Banner"}</h1>
-        <p className="mb-6 text-sm text-muted-foreground">{isPoliticalFlow ? "Set up a dedicated campaign page for your 2027 political run." : "Create a shareable showcase for a brand, NGO or cause."}</p>
-
-        <form onSubmit={onSubmit} className="space-y-5">
-          <Card className="space-y-4 p-4">
-            {!isPoliticalFlow && (
-              <div>
-                <Label>Category</Label>
-                <select
-                  value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  {CATEGORIES.filter(c => c.key !== "politician").map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
-                </select>
-                <p className="mt-1 text-xs text-muted-foreground">Recommended image: 3:1 wide banner (e.g. 1200×400)</p>
-              </div>
-            )}
-            {isPoliticalFlow && (
-              <p className="text-xs text-muted-foreground">Recommended image: 4:5 portrait poster (e.g. 1080×1350)</p>
-            )}
-
-            <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-3">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Banner package</p>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  {priceTiers.map((tier) => {
-                    const labels: Record<number, string> = isPolitician
-                      ? { 1000: "Starter • 7d", 3000: "Standard • 21d", 5000: "Premium • 45d" }
-                      : { 500: "Starter • 7d", 1000: "Standard • 14d", 3000: "Featured • 30d" };
-                    const active = priceTier === tier;
-                    return (
-                      <button
-                        type="button"
-                        key={tier}
-                        onClick={() => setPriceTier(tier)}
-                        className={`rounded-lg border-2 p-2 text-left transition ${active ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}
-                      >
-                        <p className="text-xs font-bold text-foreground">KSh {tier.toLocaleString()}</p>
-                        <p className="text-xs text-muted-foreground">{labels[tier]}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">You pay</p>
-                <p className="text-2xl font-heading font-bold text-primary">{bannerPrice === 0 ? "Free" : `KSh ${bannerPrice.toLocaleString()}`}</p>
-                <p className="text-xs text-muted-foreground">
-                  {isPolitician && bannerPrice > 0 ? "Political campaigns must be paid before publishing." : isAdmin ? "Admin users publish non-political banners free." : bannerPrice > 0 ? "Payment is required before this page is published." : nonPoliticalCount === 0 ? "Your first non-political banner is free." : "Posting is currently free for this section."}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <Label>Country</Label>
-                <select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value, county: "" })}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                  {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <Label>County / Region</Label>
-                {form.country === "Kenya" ? (
-                  <select value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                    <option value="">— Nationwide —</option>
-                    {KENYAN_COUNTIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                ) : (
-                  <Input placeholder="Region (optional)" value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} />
-                )}
-              </div>
-            </div>
-          </Card>
-
-          <Card className="overflow-hidden p-0">
-            <label className={`relative block w-full cursor-pointer overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 ${isPolitician ? "aspect-[4/5]" : "aspect-[3/1]"}`}>
+    <FormPage
+      title={isPoliticalFlow ? "Post your campaign" : "Make a banner page"}
+      line={isPoliticalFlow ? "Your poster, slogan and plans on one page that voters can open and share." : "A page for your business, offer or cause that you can share anywhere."}
+      canonical={`https://www.kenyaadverts.com/${isPoliticalFlow ? "politics" : "banners"}/new`}
+    >
+        <form onSubmit={onSubmit} className="mt-8 space-y-8">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <label className={`relative block w-full cursor-pointer overflow-hidden bg-card ${isPolitician && imgPreviews[0] ? "mx-auto aspect-[4/5] max-w-sm" : "aspect-[2/1] sm:aspect-[3/1]"}`}>
               {imgPreviews[0] ? (
                 <img src={imgPreviews[0]} alt="Preview" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-primary/60">
-                  <ImagePlus className="h-10 w-10" />
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-foreground">
+                  <ImagePlus className="h-7 w-7 text-primary" />
                   <span className="text-sm font-medium">
                     {isPolitician ? "Add up to 3 posters" : "Add up to 3 banner images"}
                   </span>
@@ -341,13 +264,14 @@ const CreateBannerPage = () => {
                 ))}
               </div>
             )}
-          </Card>
+          </div>
+          <p className="!mt-2 text-sm text-muted-foreground">{isPolitician ? "A tall poster looks best, about 1080 by 1350." : "A wide picture looks best, about 1200 by 400."} The first one is the cover.</p>
 
-          <Card className="space-y-4 p-4">
+          <FormSection title="What people read">
             <div>
               <Label>{isPolitician ? "Candidate / Campaign name" : "Banner / Business name"}</Label>
-              <Input
-                placeholder={isPolitician ? "e.g. Vote John Doe — MP Westlands" : "e.g. Acme Roofing"}
+              <Input className="mt-1.5"
+                placeholder={isPolitician ? "Candidate name and seat" : "e.g. Acme Roofing"}
                 value={form.business_name}
                 onChange={(e) => setForm({ ...form, business_name: e.target.value })}
                 required
@@ -362,49 +286,70 @@ const CreateBannerPage = () => {
               />
             </div>
             <div>
-              <Label>Target link <span className="text-xs font-normal text-muted-foreground">(optional — leave blank if your banner is just for awareness)</span></Label>
-              <Input type="url" placeholder="https://yoursite.com (optional)" value={form.target_url} onChange={(e) => setForm({ ...form, target_url: e.target.value })} />
+              <Label>Your website, if you have one</Label>
+              <Input className="mt-1.5" type="url" placeholder="https://yoursite.co.ke" value={form.target_url} onChange={(e) => setForm({ ...form, target_url: e.target.value })} />
             </div>
             {!isPolitician && (
-              <div className="flex items-center justify-between rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between rounded-lg border border-border p-4">
                 <div>
-                  <Label>Enable voting</Label>
-                  <p className="text-xs text-muted-foreground">Each visitor can vote once.</p>
+                  <Label>Let visitors vote</Label>
+                  <p className="text-sm text-muted-foreground">Each visitor can vote once.</p>
                 </div>
                 <Switch checked={form.is_voting_enabled} onCheckedChange={(v) => setForm({ ...form, is_voting_enabled: v })} />
               </div>
             )}
-            <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-3">
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-border p-4">
               <div>
-                <Label>List on the public Banners page</Label>
-                <p className="text-xs text-muted-foreground">If off, your banner still works via direct link & sharing, but won't appear in the public banners grid.</p>
+                <Label>Show in the public list</Label>
+                <p className="text-sm text-muted-foreground">Turn off to share it only by its link.</p>
               </div>
               <Switch checked={form.is_listed} onCheckedChange={(v) => setForm({ ...form, is_listed: v })} />
             </div>
-          </Card>
+          </FormSection>
 
-          {bannerPrice > 0 && (
-            <Card className="space-y-3 border-primary/30 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <Phone className="h-4 w-4" /> M-Pesa payment
+          <FormSection title="Who it is for">
+            {!isPoliticalFlow && (
+              <div>
+                <Label>Category</Label>
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="mt-1.5 w-full border border-input bg-background px-3"
+                >
+                  {CATEGORIES.filter(c => c.key !== "politician").map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <div>
+                <Label className="mb-1.5 block">Country</Label>
+                <select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value, county: "" })}
+                  className="mt-1.5 w-full border border-input bg-background px-3">
+                  {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
               <div>
-                <Label>M-Pesa phone number</Label>
-                <Input placeholder="0712345678" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} />
+                <Label>County / Region</Label>
+                {form.country === "Kenya" ? (
+                  <select value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })}
+                    className="mt-1.5 w-full border border-input bg-background px-3">
+                    <option value="">All of Kenya</option>
+                    {KENYAN_COUNTIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                ) : (
+                  <Input className="mt-1.5" placeholder="Region (optional)" value={form.county} onChange={(e) => setForm({ ...form, county: e.target.value })} />
+                )}
               </div>
-              {paymentMessage && <p className="text-xs font-medium text-primary">{paymentMessage}</p>}
-            </Card>
-          )}
+            </div>
+          </FormSection>
 
           {isPolitician && (
-            <Card className="space-y-4 border-primary/30 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                Campaign details
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormSection title="Your campaign">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <Label>Position seeking</Label>
-                  <Input list="ke-positions" placeholder="e.g. Member of Parliament" value={form.running_position} onChange={(e) => setForm({ ...form, running_position: e.target.value })} />
+                  <Label>Seat you are running for</Label>
+                  <Input className="mt-1.5" list="ke-positions" placeholder="e.g. Member of Parliament" value={form.running_position} onChange={(e) => setForm({ ...form, running_position: e.target.value })} />
                   <datalist id="ke-positions">
                     <option value="President" />
                     <option value="Governor" />
@@ -415,49 +360,68 @@ const CreateBannerPage = () => {
                   </datalist>
                 </div>
                 <div>
-                  <Label>Party / Coalition</Label>
+                  <Label>Party</Label>
                   <select
                     value={form.party_name}
                     onChange={(e) => {
                       const selected = parties.find(p => p.name === e.target.value);
                       setForm({ ...form, party_name: e.target.value, party_color: selected?.color || form.party_color });
                     }}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="mt-1.5 w-full border border-input bg-background px-3"
                   >
-                    <option value="">— Independent —</option>
+                    <option value="">Independent</option>
                     {parties.map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <Label>Party color</Label>
+                  <Label>Party colour</Label>
                   <div className="flex items-center gap-2">
                     <input type="color" value={form.party_color} onChange={(e) => setForm({ ...form, party_color: e.target.value })} className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background" />
-                    <Input value={form.party_color} onChange={(e) => setForm({ ...form, party_color: e.target.value })} />
+                    <Input className="mt-1.5" value={form.party_color} onChange={(e) => setForm({ ...form, party_color: e.target.value })} />
                   </div>
                 </div>
                 <div>
                   <Label>Candidate / Ballot number</Label>
-                  <Input placeholder="e.g. 03" value={form.candidate_number} onChange={(e) => setForm({ ...form, candidate_number: e.target.value })} />
+                  <Input className="mt-1.5" placeholder="e.g. 03" value={form.candidate_number} onChange={(e) => setForm({ ...form, candidate_number: e.target.value })} />
                 </div>
               </div>
               <div>
                 <Label>Slogan</Label>
-                <Input placeholder="e.g. Kazi ni Kazi — Tukutane Tarehe Tisa" value={form.slogan} onChange={(e) => setForm({ ...form, slogan: e.target.value })} />
+                <Input className="mt-1.5" placeholder="A few words people will remember" value={form.slogan} onChange={(e) => setForm({ ...form, slogan: e.target.value })} />
               </div>
               <div>
                 <Label>Manifesto highlights (one per line, max 8)</Label>
-                <textarea className="min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder={"Better roads in every ward\nFree NHIF for elders\nYouth empowerment fund"} value={form.manifesto_text} onChange={(e) => setForm({ ...form, manifesto_text: e.target.value })} />
+                <textarea className="min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm" placeholder={"Better roads in every ward\nClean water in every home\nYouth empowerment fund"} value={form.manifesto_text} onChange={(e) => setForm({ ...form, manifesto_text: e.target.value })} />
               </div>
-            </Card>
+            </FormSection>
           )}
 
-          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{bannerPrice > 0 ? "Processing M-Pesa..." : "Publishing..."}</> : bannerPrice > 0 ? `Pay KSh ${bannerPrice.toLocaleString()} & Publish` : "Publish Banner"}
+          <FormSection title={bannerPrice ? "Choose how long it runs" : "Ready to publish"} line={bannerPrice ? undefined : isAdmin ? "Free, because you are staff." : "Your first banner page is free and stays up until you remove it."}>
+            {bannerPrice > 0 && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {priceTiers.map((tier) => (
+                    <button key={tier.price} type="button" aria-pressed={priceTier === tier.price} onClick={() => setPriceTier(tier.price)} className={`rounded-xl border p-4 text-left transition-colors ${priceTier === tier.price ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
+                      <span className="block font-heading text-xl font-bold leading-tight text-foreground">{tier.days} days</span>
+                      <span className="mt-0.5 block text-base text-muted-foreground">KSh {tier.price.toLocaleString()}</span>
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <Label htmlFor="banner-mpesa">M-Pesa number</Label>
+                  <Input id="banner-mpesa" type="tel" placeholder="0712 345 678" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} className="mt-1.5" />
+                  <p className="mt-1.5 text-sm text-muted-foreground">The page goes up as soon as M-Pesa confirms the payment.</p>
+                  {paymentMessage && <p role="status" className="mt-2 text-[15px] font-semibold text-primary">{paymentMessage}</p>}
+                </div>
+              </>
+            )}
+          </FormSection>
+
+          <Button type="submit" className="h-12 w-full text-base font-bold sm:w-auto sm:px-10" disabled={submitting}>
+            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{bannerPrice > 0 ? "Waiting for M-Pesa" : "Publishing"}</> : bannerPrice > 0 ? `Pay KSh ${bannerPrice.toLocaleString()} and publish` : "Publish"}
           </Button>
         </form>
-      </main>
-      <Footer />
-    </div>
+    </FormPage>
   );
 };
 

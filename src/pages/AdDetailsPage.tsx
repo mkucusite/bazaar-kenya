@@ -1,3 +1,4 @@
+import { useFavourite } from "@/hooks/use-favourite";
 import { useEffect, useMemo, useState } from "react";
 import { optimizeImageUrl } from "@/lib/image-utils";
 import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
@@ -56,7 +57,7 @@ const AdDetailsPage = () => {
   const [subcategoryName, setSubcategoryName] = useState<string | null>(null);
   const [similarDbAds, setSimilarDbAds] = useState<AdRecord[]>([]);
   const [currentImage, setCurrentImage] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const { saved, toggle: toggleSaved } = useFavourite(dbAd?.id);
   const [loading, setLoading] = useState(true);
   const [reporting, setReporting] = useState(false);
   const [reportReason, setReportReason] = useState("");
@@ -153,7 +154,6 @@ const AdDetailsPage = () => {
         void (async () => {
           const { error } = await supabase.rpc("increment_ad_views", { target_ad_id: data.id });
           if (error) console.error("increment_ad_views failed", error);
-          supabase.rpc("bump_ad_engagement" as any, { target_ad_id: data.id } as any);
         })();
 
         // Fetch related ads at multiple levels of specificity so users always see ~24 relevant listings.
@@ -251,18 +251,6 @@ const AdDetailsPage = () => {
       import("@/components/home/RecentlyViewed").then((m) => m.trackRecentlyViewed(String(id)));
     }
   }, [dbAd?.id, mockAd?.id]);
-
-  // Check if this ad is saved as a fav
-  useEffect(() => {
-    if (!user || !dbAd?.id) return;
-    supabase
-      .from("favourites")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("ad_id", dbAd.id)
-      .maybeSingle()
-      .then(({ data }) => setSaved(Boolean(data)));
-  }, [user, dbAd?.id]);
 
   const activeAd = dbAd
     ? {
@@ -489,23 +477,23 @@ const AdDetailsPage = () => {
       .maybeSingle();
 
     if (existing) {
-      navigate("/chats");
+      navigate(`/chats?c=${existing.id}`);
       return;
     }
 
     // Create new conversation
-    const { error } = await supabase.from("conversations").insert({
+    const { data: started, error } = await supabase.from("conversations").insert({
       ad_id: dbAd.id,
       buyer_id: user.id,
       seller_id: dbAd.user_id,
-    });
+    }).select("id").single();
 
     if (error) {
       toast({ title: "Could not start chat", description: error.message, variant: "destructive" });
       return;
     }
 
-    navigate("/chats");
+    navigate(`/chats?c=${started.id}`);
   };
 
   const handleShare = async () => {
@@ -529,15 +517,7 @@ const AdDetailsPage = () => {
       return;
     }
 
-    if (saved) {
-      await supabase.from("favourites").delete().eq("user_id", user.id).eq("ad_id", activeAd.id);
-      setSaved(false);
-      toast({ title: "Removed from favourites" });
-    } else {
-      await supabase.from("favourites").insert({ user_id: user.id, ad_id: activeAd.id });
-      setSaved(true);
-      toast({ title: "Saved to favourites" });
-    }
+    toast({ title: toggleSaved() ? "Saved" : "Removed from saved ads" });
   };
 
   const refetchReviews = async () => {

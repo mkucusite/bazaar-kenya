@@ -64,9 +64,7 @@ const AdminDigitalProducts = () => {
   const load = useCallback(async () => {
     setLoading(true);
     const { data, error } = await (supabase as any)
-      .from("digital_products")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .rpc("admin_digital_products");
     if (error) toast({ title: "Failed to load", description: error.message, variant: "destructive" });
     setItems((data || []) as DP[]);
     setLoading(false);

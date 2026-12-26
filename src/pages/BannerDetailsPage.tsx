@@ -86,7 +86,6 @@ const BannerDetailsPage = () => {
           if (isPol && onBannersPath) { navigate(`/politics/${(data as any).slug || (data as any).id}`, { replace: true }); return; }
           if (!isPol && onPoliticsPath) { navigate(`/banners/${(data as any).slug || (data as any).id}`, { replace: true }); return; }
           supabase.rpc("increment_banner_impressions", { campaign_id: (data as any).id } as any);
-          supabase.rpc("bump_banner_engagement" as any, { target_banner_id: (data as any).id } as any);
           const voterId = getVoterId();
           const { data: existingLike } = await supabase.from("banner_likes" as any).select("id").eq("banner_id", (data as any).id).eq("liker_identifier", voterId).maybeSingle();
           if (existingLike) setLiked(true);

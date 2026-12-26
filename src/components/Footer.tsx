@@ -25,8 +25,7 @@ const COLUMNS: { title: string; links: { to: string; label: string }[] }[] = [
     { to: "/post", label: "Publish something" },
     { to: "/my-ads", label: "My ads" },
     { to: "/business-profile", label: "Business page" },
-    { to: "/credits", label: "Credits" },
-    { to: "/subscriptions", label: "Silver and Gold ads" },
+    { to: "/credits", label: "Credits and payments" },
     { to: "/advertise", label: "Advertise with us" },
   ] },
   { title: "Help", links: [

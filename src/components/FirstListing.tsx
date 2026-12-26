@@ -18,7 +18,7 @@ const FirstListing = ({ title, line, action, points, children }: Props) => (
       <p className="mt-2 max-w-lg text-pretty text-base leading-relaxed text-muted-foreground">{line}</p>
       <div className="mt-5 flex flex-wrap gap-3">
         <Link to={action.to} className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-bold text-primary-foreground transition-colors hover:bg-primary/90">
-          <Plus className="h-5 w-5" aria-hidden="true" /> {action.label}
+          {!/^(Browse|See)/.test(action.label) && <Plus className="h-5 w-5" aria-hidden="true" />} {action.label}
         </Link>
         {children}
       </div>

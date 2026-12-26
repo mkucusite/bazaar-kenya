@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { COUNTIES, slugify } from "@/data/elections2027";
 import politicians from "@/data/politicians.json";
 import { supabase } from "@/integrations/supabase/client";
+import { promotedFirst } from "@/lib/promotion";
 import { optimizeImageUrl } from "@/lib/image-utils";
 import { SEATS, normalisePosition } from "@/lib/politician-profile";
 
@@ -46,6 +47,7 @@ type Candidate = {
   likes_count?: number;
   votes_count?: number;
   promoted_until?: string | null;
+  promotion_amount?: number | null;
   country?: string | null;
   county?: string | null;
 };
@@ -75,7 +77,7 @@ const PoliticsPage = () => {
         supabase.from("political_parties" as any).select("*").order("name"),
         supabase
           .from("banner_campaigns" as any)
-          .select("id, slug, business_name, banner_image, description, running_position, party_name, party_color, candidate_number, slogan, manifesto_points, likes_count, votes_count, promoted_until, country, county")
+          .select("id, slug, business_name, banner_image, description, running_position, party_name, party_color, candidate_number, slogan, manifesto_points, likes_count, votes_count, promoted_until, promotion_amount, country, county")
           .eq("category", "politician")
           .eq("status", "active")
           .order("promoted_until", { ascending: false, nullsFirst: false })
@@ -83,7 +85,7 @@ const PoliticsPage = () => {
           .limit(60),
       ]);
       setParties((pData as any) || []);
-      setCandidates((cData as any) || []);
+      setCandidates(promotedFirst(((cData as any) || []) as Candidate[], (a, b) => (b.likes_count || 0) - (a.likes_count || 0)));
       setLoading(false);
     })();
   }, []);

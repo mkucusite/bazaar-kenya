@@ -387,3 +387,18 @@
 .hero-wash {
   background: linear-gradient(to bottom, hsl(var(--card)), hsl(var(--background)));
 }
+
+/* Every "create something" form: fields big enough for a thumb, text that does not zoom on iPhones */
+.form-page :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="color"]), select) {
+  height: 3rem;
+  font-size: 1rem;
+  border-radius: 0.5rem;
+}
+.form-page textarea {
+  font-size: 1rem;
+  line-height: 1.6;
+  border-radius: 0.5rem;
+}
+.form-page label {
+  font-size: 0.875rem;
+}

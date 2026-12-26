@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import PageHeader from "@/components/PageHeader";
 import SEOHead from "@/components/SEOHead";
 import { supabase } from "@/integrations/supabase/client";
+import { promotedFirst } from "@/lib/promotion";
 import { optimizeImageUrl } from "@/lib/image-utils";
 
 type BannerRow = {
@@ -16,6 +17,9 @@ type BannerRow = {
   banner_image: string;
   business_name: string;
   description: string | null;
+  created_at: string;
+  promoted_until: string | null;
+  promotion_amount: number | null;
 };
 
 const CATEGORIES = [
@@ -36,16 +40,17 @@ const BannersPage = () => {
       setLoading(true);
       let q = supabase
         .from("banner_campaigns" as any)
-        .select("id,slug,banner_image,business_name,description")
+        .select("id,slug,banner_image,business_name,description,created_at,promoted_until,promotion_amount")
         .eq("status", "active")
         .eq("is_listed", true)
         .neq("category", "politician")
+        .order("promoted_until", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .limit(60);
       if (filter !== "all") q = q.eq("category", filter);
       const { data } = await q;
       if (!mounted) return;
-      setBanners((data as any) || []);
+      setBanners(promotedFirst(((data as any) || []) as BannerRow[], (a, b) => b.created_at.localeCompare(a.created_at)));
       setLoading(false);
     })();
     return () => { mounted = false; };

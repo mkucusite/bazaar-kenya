@@ -11,15 +11,17 @@ import { CATEGORIES, KENYA_COUNTIES } from "@/data/mockData";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadFile } from "@/services/uploadService";
+import { uploadAdPhoto } from "@/services/uploadService";
 import { initiatePayment, waitForPayment } from "@/lib/payments";
-import { Check, Wand2, ArrowLeft, ArrowRight, Crown, Star, Zap, Loader2, Camera, X, ChevronRight, Monitor, Home, Car, Wrench, Building2, Briefcase, Trophy, Package, Tractor, Settings, Hammer, Shirt, Tag, Store, FileText, MapPinned, Navigation } from "lucide-react";
+import { Camera, ChevronRight, Loader2, MapPinned, Navigation, X } from "lucide-react";
+import { CATEGORY_PHOTOS } from "@/data/section-photos";
+import { myPhone } from "@/lib/my-phone";
 import { compressImages } from "@/lib/image-compress";
 import { useSiteConfig, getPrice } from "@/hooks/use-site-config";
 import { getFieldsForCategory } from "@/lib/category-fields";
 import RichDescriptionEditor from "@/components/RichDescriptionEditor";
 
-const STEPS = ["Category", "Photos", "Details", "Package"];
+const STEPS = ["Category", "Photos", "Details", "Post"];
 
 type DraftPayload = {
   step: number;
@@ -42,11 +44,6 @@ type DraftPayload = {
   mpesaPhone: string;
   isListed?: boolean;
   dynamicFieldValues?: Record<string, string>;
-};
-
-const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-  Monitor, Home, Car, Wrench, Building2, Briefcase, Trophy, Package,
-  Tractor, Settings, Hammer, Shirt, Tag, Store, FileText,
 };
 
 const PostAdPage = () => {
@@ -77,7 +74,6 @@ const PostAdPage = () => {
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -109,7 +105,7 @@ const PostAdPage = () => {
 
     try {
       const draft = JSON.parse(raw) as DraftPayload;
-      setStep(Math.min(Math.max(draft.step || 0, 0), 3));
+      setStep(draft.selectedCategory ? 1 : 0); // Photos are not kept in a draft.
       setSelectedCategory(draft.selectedCategory || "");
       setSelectedSubcategory(draft.selectedSubcategory || "");
       setTitle(draft.title || "");
@@ -130,7 +126,7 @@ const PostAdPage = () => {
       setIsListed(draft.isListed !== false);
       setDynamicFieldValues(draft.dynamicFieldValues || {});
 
-      toast({ title: "Draft restored", description: "We restored your ad details after refresh." });
+      if (draft.title) toast({ title: "We kept your unfinished ad", description: "Add the photos again to continue." });
     } catch {
       localStorage.removeItem(draftKey);
     } finally {
@@ -203,28 +199,23 @@ const PostAdPage = () => {
     const loadProfile = async () => {
       if (!user || !draftRestored) return;
 
-      const { data: profile } = await supabase.from("profiles").select("phone").eq("id", user.id).single();
-
-      if (profile?.phone) {
-        setPhone((prev) => prev || profile.phone);
-        setWhatsapp((prev) => prev || profile.phone);
-        setMpesaPhone((prev) => prev || profile.phone);
+      const saved = await myPhone();
+      if (saved) {
+        setPhone((prev) => prev || saved);
+        setWhatsapp((prev) => prev || saved);
+        setMpesaPhone((prev) => prev || saved);
       }
 
       const { data: business } = await supabase
         .from("business_profiles")
         .select("location, phone, whatsapp")
         .eq("user_id", user.id)
-        .single();
+        .limit(1)
+        .maybeSingle();
 
       if (business) {
         if (business.phone) setPhone((prev) => prev || business.phone || "");
         if (business.whatsapp) setWhatsapp((prev) => prev || business.whatsapp || "");
-        if (business.location) {
-          const parts = business.location.split(",");
-          if (parts.length > 0) setCounty((prev) => prev || parts[0].trim());
-          if (parts.length > 1) setTown((prev) => prev || parts[1].trim());
-        }
       }
 
       const { data: lastAd } = await supabase
@@ -233,7 +224,7 @@ const PostAdPage = () => {
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (lastAd) {
         if (lastAd.county) setCounty((prev) => prev || lastAd.county);
@@ -283,29 +274,13 @@ const PostAdPage = () => {
     setDynamicFieldValues({});
     setPaymentLoading(false);
     setPaymentStatus(null);
-    setAiLoading(false);
     setSuccess(false);
     setPublishing(false);
     setPostedAdId(null);
     if (draftKey) localStorage.removeItem(draftKey);
   };
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Navbar />
-        <div className="px-4 py-20 text-center">
-          <h1 className="font-heading font-bold text-xl text-foreground mb-3">Sign in to Post an Ad</h1>
-          <p className="text-muted-foreground text-sm mb-6">You need an account to post ads on KenyaAdvert</p>
-          <div className="flex gap-3 justify-center">
-            <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)} className="h-10">Sign In</Button>
-            <Button variant="outline" onClick={() => navigate("/register")} className="h-10">Register</Button>
-          </div>
-        </div>
-        <Footer />
-      </div>
-    );
-  }
+  if (!user) return null;
 
   const handlePhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -345,29 +320,6 @@ const PostAdPage = () => {
     else if (idx < mainPhotoIndex) setMainPhotoIndex((prev) => prev - 1);
   };
 
-  const enhanceWithAI = async () => {
-    if (!title.trim()) {
-      toast({ title: "Enter a title first", variant: "destructive" });
-      return;
-    }
-
-    setAiLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-description", {
-        body: { title, category: selectedCategory, subcategory: selectedSubcategory, condition, description, targetWords: 110 },
-      });
-      if (error) throw error;
-      if (data?.description) {
-        setDescription(data.description);
-        toast({ title: "Description generated!" });
-      }
-    } catch (err: any) {
-      toast({ title: "The writing helper is not available right now", description: "Describe the item in your own words: condition, age, what is included." });
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
       toast({ title: "Location is not supported on this device", variant: "destructive" });
@@ -405,7 +357,7 @@ const PostAdPage = () => {
       const photo = orderedPhotos[i];
       let url: string | null = null;
       for (let attempt = 0; attempt < 3 && !url; attempt++) {
-        try { url = await uploadFile(photo); } catch (err) { console.error("Upload failed for photo:", err); }
+        try { url = await uploadAdPhoto(photo); } catch (err) { console.error("Upload failed for photo:", err); }
       }
       if (url) imageUrls.push(url);
       setUploadProgress(Math.round(((i + 1) / totalPhotos) * 100));
@@ -452,7 +404,7 @@ const PostAdPage = () => {
         description: finalDescription,
         price: Number(price) || 0,
         is_negotiable: negotiable,
-        condition: condition || "Used",
+        condition: condition || null,
         county,
         town,
         phone,
@@ -473,20 +425,6 @@ const PostAdPage = () => {
       toast({ title: "Error posting ad", description: error.message, variant: "destructive" });
       return null;
     }
-
-    void supabase.functions.invoke("seo-gemini", {
-      body: {
-        mode: "product_autosave",
-        site_url: "https://www.kenyaadverts.com",
-        ad_id: data.id,
-        ad_slug: (data as any).slug,
-        title,
-        description: finalDescription,
-        county,
-        price: Number(price) || 0,
-        image_url: imageUrls[0] || "https://www.kenyaadverts.com/og-image.png",
-      },
-    });
 
     if (draftKey) localStorage.removeItem(draftKey);
     setPostedAdId(data?.id || null);
@@ -541,37 +479,33 @@ const PostAdPage = () => {
   };
 
   const packages = [
-    { id: "standard", name: "Standard", price: "FREE", icon: Zap, color: "text-primary", features: ["Basic listing", "Appears in normal feed", "30 days active"] },
-    { id: "silver", name: "Silver", price: `KSh ${silverPrice}`, icon: Star, color: "text-silver", features: ["Silver badge", "3x more engagement", "Page 1 boost", "60 days active"] },
-    { id: "gold", name: "Gold", price: `KSh ${goldPrice}`, icon: Crown, color: "text-gold", features: ["GOLD badge", "Gold card design", "6x engagement", "Homepage featured", "90 days active"] },
+    { id: "standard", name: "Free ad", price: "KSh 0", text: "In its category and in search, until you hide it." },
+    { id: "silver", name: "Silver", price: `KSh ${silverPrice}`, text: "Promoted label and a higher place in results for 7 days." },
+    { id: "gold", name: "Gold", price: `KSh ${goldPrice}`, text: "Featured label and the top places for 14 days." },
   ];
+
+  const hideCondition = /event|job|service/i.test(`${selectedCategory} ${selectedSubcategory}`);
+  const priceText = /event/i.test(selectedSubcategory) ? "Ticket price in KSh" : /job/i.test(selectedCategory) ? "Salary in KSh a month" : /service/i.test(selectedCategory) ? "Price from, in KSh" : "Price in KSh";
+  const choices = CATEGORIES.find((c) => c.name === expandedCat);
+  const back = (to: number) => <Button variant="outline" onClick={() => setStep(to)} className="h-12 px-6" disabled={publishing}>Back</Button>;
 
   if (success) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="flex min-h-screen flex-col bg-background">
         <Navbar />
-        <div className="px-4 py-16">
-          <div className="max-w-md mx-auto text-center">
-            <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Check className="w-10 h-10 text-primary" />
-            </div>
-            <h2 className="font-heading font-bold text-2xl text-foreground mb-2">Your ad is now live!</h2>
-            <p className="text-muted-foreground text-sm mb-8">Thousands of buyers can now see your listing</p>
-            <div className="flex flex-col gap-3">
-              <Button onClick={() => navigate(postedAdId ? `/my-ads?highlight=${postedAdId}` : "/my-ads")} className="h-12 w-full">View My Ads</Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  resetForm();
-                  window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-                }}
-                className="h-12 w-full"
-              >
-                Post Another Ad
-              </Button>
+        <main className="container-app flex-1 py-12 md:py-20">
+          <div className="mx-auto grid max-w-3xl items-center gap-8 md:grid-cols-[260px_1fr] md:gap-12">
+            {photoPreviews[mainPhotoIndex] && <img src={photoPreviews[mainPhotoIndex]} alt="" className="aspect-[4/3] w-full rounded-2xl bg-muted object-cover" />}
+            <div>
+              <h1 className="text-balance font-heading text-[30px] font-bold leading-tight tracking-tight text-foreground md:text-[40px]">Your ad is live</h1>
+              <p className="mt-2 text-pretty text-base leading-relaxed text-muted-foreground">"{title}" can be found in {selectedCategory || "the marketplace"}. Buyers will call or WhatsApp {phone}.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button onClick={() => navigate(postedAdId ? `/my-ads?highlight=${postedAdId}` : "/my-ads")} className="h-12 px-6 font-bold">See it in my ads</Button>
+                <Button variant="outline" onClick={resetForm} className="h-12 px-6">Post another</Button>
+              </div>
             </div>
           </div>
-        </div>
+        </main>
         <Footer />
       </div>
     );
@@ -605,238 +539,134 @@ const PostAdPage = () => {
         </div>
       )}
 
-      <div className="px-4 py-6">
-        <h1 className="sr-only">Post a Free Ad on KenyaAdvert</h1>
-        <div className="max-w-lg mx-auto">
-          <div className="mb-6">
-            <div className="flex items-center justify-between">
+      <main className="container-app py-6 md:py-10">
+        <div className={step === 0 ? "" : "mx-auto max-w-3xl"}>
+          <header className="mb-7 md:mb-9">
+            <h1 className="font-heading text-[30px] font-bold leading-tight tracking-tight text-foreground md:text-[40px]">{step === 0 ? "What are you selling?" : "Post an ad"}</h1>
+            {step === 0
+              ? <p className="mt-1.5 text-base text-muted-foreground">Pick a category. Posting is free.</p>
+              : <p className="mt-1.5 text-base text-muted-foreground">{selectedCategory}, {selectedSubcategory} <button type="button" onClick={() => setStep(0)} className="ml-1 min-h-9 font-semibold text-primary underline-offset-4 hover:underline">Change</button></p>}
+            <ol className="mt-5 grid grid-cols-4 gap-2" aria-label="Steps">
               {STEPS.map((s, i) => (
-                <div key={s} className="flex items-center flex-1">
-                  <div className="flex flex-col items-center">
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                        i < step
-                          ? "bg-primary text-primary-foreground"
-                          : i === step
-                            ? "bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-2 ring-offset-background"
-                            : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {i < step ? <Check className="w-4 h-4" /> : i + 1}
-                    </div>
-                    <span className={`text-xs mt-1.5 text-center ${i <= step ? "text-foreground font-medium" : "text-muted-foreground"}`}>{s}</span>
-                  </div>
-                  {i < STEPS.length - 1 && <div className={`flex-1 h-0.5 mx-2 mt-[-14px] rounded ${i < step ? "bg-primary" : "bg-muted"}`} />}
-                </div>
+                <li key={s} aria-current={i === step ? "step" : undefined} className={`border-t-4 pt-2 text-sm ${i <= step ? "border-primary font-semibold text-foreground" : "border-border text-muted-foreground"}`}>{s}</li>
               ))}
-            </div>
-          </div>
+            </ol>
+          </header>
 
-          {step === 0 && (
-            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-              <h2 className="font-heading font-bold text-lg text-foreground mb-4">What are you selling?</h2>
-              <div className="space-y-2">
-                {CATEGORIES.map((cat) => (
-                  <div key={cat.name} className="bg-card rounded-xl border border-border/60 overflow-hidden">
-                    {(() => {
-                      const Icon = iconMap[cat.icon] || FileText;
+          {step === 0 && !choices && (
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+              {CATEGORIES.map((cat) => (
+                <li key={cat.name}>
+                  <button type="button" onClick={() => { setExpandedCat(cat.name); window.scrollTo({ top: 0 }); }} className="group block w-full text-left">
+                    <span className="block overflow-hidden rounded-xl bg-muted">
+                      {CATEGORY_PHOTOS[cat.name]
+                        ? <img src={CATEGORY_PHOTOS[cat.name](480)} alt="" loading="lazy" width={320} height={240} className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        : <span className="block aspect-[4/3]" />}
+                    </span>
+                    <span className="mt-2 block text-base font-semibold leading-tight text-foreground group-hover:text-primary">{cat.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-                      return (
-                    <button
-                      onClick={() => setExpandedCat(expandedCat === cat.name ? null : cat.name)}
-                      className="w-full grid min-w-0 grid-cols-[2.5rem,1fr,auto] items-center gap-3 px-4 py-3.5 transition-colors active:bg-muted/50"
-                    >
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${cat.color}`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <span className="min-w-0 break-words text-left text-sm font-medium text-foreground [word-break:break-word]">{cat.name}</span>
-                      <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${expandedCat === cat.name ? "rotate-90" : ""}`} />
-                    </button>
-                      );
-                    })()}
-                    {expandedCat === cat.name && (
-                      <div className="px-4 pb-3 border-t border-border/40 pt-2">
-                        <div className="space-y-1">
-                          {cat.subcategories.map((sub) => (
-                            <button
-                              key={sub}
-                              onClick={() => {
-                                setSelectedCategory(cat.name);
-                                setSelectedSubcategory(sub);
-                                setStep(1);
-                              }}
-                              className="w-full text-left text-sm px-3 py-2.5 rounded-lg active:bg-muted transition-colors flex items-center justify-between text-muted-foreground"
-                            >
-                              <span>{sub}</span>
-                              <span className="text-xs text-muted-foreground/70 bg-muted px-2 py-0.5 rounded-full">1 credit</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
+          {step === 0 && choices && (
+            <section>
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="font-heading text-xl font-bold text-foreground">{choices.name}</h2>
+                <Button variant="outline" onClick={() => setExpandedCat(null)} className="h-11">All categories</Button>
               </div>
-            </div>
+              <ul className="mt-4 grid gap-x-8 border-t border-border sm:grid-cols-2 lg:grid-cols-3">
+                {choices.subcategories.map((sub) => (
+                  <li key={sub} className="border-b border-border">
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedCategory(choices.name); setSelectedSubcategory(sub); setStep(1); }}
+                      className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-base text-foreground transition-colors hover:text-primary"
+                    >
+                      {sub} <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {step === 1 && (
-            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-              <h2 className="font-heading font-bold text-lg text-foreground mb-1">Add Photos</h2>
-              <p className="text-xs text-muted-foreground mb-5">Photos get 5x more customers. Add up to 5 photos.</p>
-
-              <div className="grid grid-cols-3 gap-2.5 mb-4">
-                {Array.from({ length: Math.max(photos.length + 1, 3) }, (_, idx) => idx).slice(0, 5).map((idx) => (
-                  <div key={idx} className="relative">
-                    {photoPreviews[idx] ? (
-                      <div className="aspect-square rounded-xl overflow-hidden border-2 border-primary bg-muted">
-                        <img src={photoPreviews[idx]} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
-                        {idx === mainPhotoIndex && (
-                          <span className="absolute top-1.5 left-1.5 bg-primary text-primary-foreground text-xs px-1.5 py-0.5 rounded font-bold">MAIN</span>
-                        )}
-                        {idx !== mainPhotoIndex && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setMainPhotoIndex(idx);
-                            }}
-                            className="absolute bottom-1.5 left-1.5 bg-card/90 text-foreground text-xs px-1.5 py-0.5 rounded font-semibold"
-                          >
-                            Set Main
-                          </button>
-                        )}
-                        <button
-                          onClick={() => removePhoto(idx)}
-                          className="absolute top-1.5 right-1.5 w-6 h-6 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer active:border-primary/50 transition-colors bg-muted/30">
-                        <Camera className="w-5 h-5 text-muted-foreground mb-1" />
-                        <span className="text-xs text-muted-foreground">{idx === 0 ? "Main" : `Photo ${idx + 1}`}</span>
-                        <input type="file" accept=".jpg,.jpeg,.png,.heic" multiple onChange={handlePhotos} className="hidden" />
-                      </label>
-                    )}
-                  </div>
+            <section>
+              <h2 className="font-heading text-xl font-bold text-foreground">Add photos</h2>
+              <p className="mt-1 text-base text-muted-foreground">Up to 5. Daylight and a plain background work best. Tap a photo to make it the cover.</p>
+              <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photoPreviews.map((src, idx) => (
+                  <li key={src} className="relative">
+                    <button type="button" onClick={() => setMainPhotoIndex(idx)} aria-label={`Make photo ${idx + 1} the cover`} className={`block w-full overflow-hidden rounded-xl ${idx === mainPhotoIndex ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}>
+                      <img src={src} alt="" className="aspect-[4/3] w-full bg-muted object-cover" />
+                    </button>
+                    {idx === mainPhotoIndex && <span className="absolute left-2 top-2 rounded-md bg-primary px-2 py-1 text-xs font-bold leading-none text-primary-foreground">Cover</span>}
+                    <button type="button" onClick={() => removePhoto(idx)} aria-label={`Remove photo ${idx + 1}`} className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-card text-foreground shadow"><X className="h-4 w-4" /></button>
+                  </li>
                 ))}
+                {photos.length < 5 && (
+                  <li className={photos.length ? "" : "col-span-2 sm:col-span-3"}>
+                    <label className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-card text-base font-semibold text-foreground transition-colors hover:border-primary ${photos.length ? "aspect-[4/3]" : "h-56"}`}>
+                      <Camera className="h-6 w-6 text-primary" aria-hidden="true" /> {photos.length ? "Add more" : "Choose photos"}
+                      <input type="file" accept="image/*" multiple onChange={handlePhotos} className="sr-only" />
+                    </label>
+                  </li>
+                )}
+              </ul>
+              <div className="mt-8 flex gap-3">
+                {back(0)}
+                <Button onClick={() => setStep(2)} disabled={photos.length === 0} className="h-12 flex-1 text-base font-bold sm:flex-none sm:px-10">Next</Button>
               </div>
-
-              <p className="text-xs text-muted-foreground mb-6 text-center">JPG, PNG, HEIC — Max 10MB each. Select multiple at once.</p>
-
-              <div className="flex gap-3">
-                <Button variant="outline" onClick={() => setStep(0)} className="h-12 flex-1">
-                  <ArrowLeft className="w-4 h-4 mr-2" /> Back
-                </Button>
-                <Button onClick={() => setStep(2)} disabled={photos.length === 0} className="h-12 flex-1">
-                  Next <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </div>
-            </div>
+            </section>
           )}
 
           {step === 2 && (
-            <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-4">
-              <div className="bg-card rounded-xl border border-border/60 p-4">
-                <h2 className="font-heading font-bold text-lg text-foreground mb-1">Tell us about your item</h2>
-                <p className="text-xs text-muted-foreground">This draft auto-saves while you type.</p>
-              </div>
-
-              <div className="bg-card rounded-xl border border-border/60 p-4 space-y-4">
+            <div className="animate-in fade-in slide-in-from-right-4 duration-300 space-y-7">
+              <div className="space-y-5">
+                <h2 className="font-heading text-xl font-bold text-foreground">Describe it</h2>
                 <div>
-                  <Label className="text-sm font-medium">Ad Title *</Label>
+                  <Label className="text-sm font-medium">Title</Label>
                   <Input placeholder="e.g. Samsung Galaxy S24 Ultra 256GB" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1.5 h-12 text-base" />
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <Label className="text-sm font-medium">Description</Label>
-                    <button
-                      onClick={enhanceWithAI}
-                      disabled={aiLoading || !title.trim()}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground text-xs font-medium rounded-lg disabled:opacity-50 active:opacity-80 transition-opacity"
-                    >
-                      {aiLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}
-                      {aiLoading ? "Generating..." : "AI Enhance"}
-                    </button>
-                  </div>
+                  <Label className="mb-1.5 block text-sm font-medium">Description</Label>
                   <RichDescriptionEditor value={description} onChange={setDescription} />
-                  {(() => {
-                    const plain = description.replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
-                    const words = plain ? plain.split(/\s+/).length : 0;
-                    const ok = words >= 25;
-                    return (
-                      <p className={`mt-1.5 text-xs ${ok ? "text-muted-foreground" : "text-destructive"}`}>
-                        {words} words {ok ? "✓ — write as much as you like, no limit" : "— a few more words helps buyers and Google"}
-                      </p>
-                    );
-                  })()}
+                  <p className="mt-1.5 text-sm text-muted-foreground">Say how old it is, what is included and anything that does not work.</p>
                 </div>
 
               </div>
 
-              {(() => {
-                const cat = (selectedCategory || "").toLowerCase();
-                const sub = (selectedSubcategory || "").toLowerCase();
-                const isEvent = sub.includes("event") || cat.includes("event");
-                const isJob = cat === "jobs" || cat.includes("job");
-                const isService = cat === "services" || cat.includes("service");
-                const hideCondition = isEvent || isJob || isService;
-                const priceLabel = isEvent ? "Ticket Price (KSh) — 0 for free"
-                  : isJob ? "Salary (KSh / month)"
-                  : isService ? "Starting Price (KSh)"
-                  : "Price (KSh)";
-                if (hideCondition) {
-                  return (
-                    <div className="bg-card rounded-xl border border-border/60 p-4 space-y-4">
-                      <h3 className="font-heading font-semibold text-sm text-foreground">Pricing</h3>
-                      <div>
-                        <Label className="text-sm font-medium">{priceLabel}</Label>
-                        <Input type="number" inputMode="numeric" placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-1.5 h-12 text-base" />
-                      </div>
-                    </div>
-                  );
-                }
-                return (
-                  <div className="bg-card rounded-xl border border-border/60 p-4 space-y-4">
-                    <h3 className="font-heading font-semibold text-sm text-foreground">Pricing & Condition</h3>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <Label className="text-sm font-medium">{priceLabel}</Label>
-                        <Input type="number" inputMode="numeric" placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-1.5 h-12 text-base" />
-                      </div>
-                      <div className="flex items-end pb-3">
-                        <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                          <input type="checkbox" checked={negotiable} onChange={(e) => setNegotiable(e.target.checked)} className="w-5 h-5 rounded border-input" />
-                          Negotiable
-                        </label>
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium">Condition</Label>
-                      <select
-                        value={condition}
-                        onChange={(e) => setCondition(e.target.value)}
-                        className="w-full h-12 mt-1.5 px-3 rounded-lg border border-input bg-background text-base"
-                      >
-                        <option value="">Please select one</option>
-                        <option value="New">Brand New</option>
-                        <option value="Refurbished">Refurbished</option>
-                        <option value="Used">Used</option>
-                        <option value="Slightly Used">Slightly Used</option>
-                      </select>
-                    </div>
+              <div className="grid gap-5 border-t border-border pt-6 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="ad-price" className="text-sm font-medium">{priceText}</Label>
+                  <Input id="ad-price" type="number" min={0} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-1.5 h-12 text-base" />
+                  {!hideCondition && (
+                    <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] text-foreground">
+                      <input type="checkbox" checked={negotiable} onChange={(e) => setNegotiable(e.target.checked)} className="h-5 w-5" /> Price can be negotiated
+                    </label>
+                  )}
+                </div>
+                {!hideCondition && (
+                  <div>
+                    <Label htmlFor="ad-condition" className="text-sm font-medium">Condition</Label>
+                    <select id="ad-condition" value={condition} onChange={(e) => setCondition(e.target.value)} className="mt-1.5 h-12 w-full rounded-lg border border-input bg-background px-3 text-base">
+                      <option value="">Does not apply</option>
+                      <option value="New">New</option>
+                      <option value="Slightly Used">Slightly used</option>
+                      <option value="Used">Used</option>
+                      <option value="Refurbished">Refurbished</option>
+                    </select>
                   </div>
-                );
-              })()}
+                )}
+              </div>
 
               {dynamicFields.length > 0 && (
-                <div className="bg-card rounded-xl border border-border/60 p-4 space-y-4">
-                  <h3 className="font-heading font-semibold text-sm text-foreground">{selectedSubcategory || selectedCategory} Details</h3>
-                  <p className="text-xs text-muted-foreground -mt-2">Fill what applies. These appear as a clean specs table on your listing.</p>
+                <div className="space-y-5 border-t border-border pt-6">
+                  <h3 className="font-heading text-xl font-bold text-foreground">{selectedSubcategory || selectedCategory} Details</h3>
+                  <p className="-mt-3 text-[15px] text-muted-foreground">Fill in what applies. Buyers see these as a table on your ad.</p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {dynamicFields.map((field) => {
                       const colSpan = field.fullWidth ? "sm:col-span-2" : "";
@@ -881,11 +711,11 @@ const PostAdPage = () => {
                 </div>
               )}
 
-              <div className="bg-card rounded-xl border border-border/60 p-4 space-y-4">
-                <h3 className="font-heading font-semibold text-sm text-foreground">Location & Contact</h3>
+              <div className="space-y-5 border-t border-border pt-6">
+                <h3 className="font-heading text-xl font-bold text-foreground">Where and who to call</h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <Label className="text-sm font-medium">County *</Label>
+                    <Label className="text-sm font-medium">County</Label>
                     <select value={county} onChange={(e) => setCounty(e.target.value)} className="w-full h-12 mt-1.5 px-3 rounded-lg border border-input bg-background text-base">
                       <option value="">Select</option>
                       {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -925,7 +755,7 @@ const PostAdPage = () => {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <Label className="text-sm font-medium">Phone *</Label>
+                    <Label className="text-sm font-medium">Phone</Label>
                     <Input placeholder="0712345678" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1.5 h-12 text-base" />
                   </div>
                   <div>
@@ -935,121 +765,68 @@ const PostAdPage = () => {
                 </div>
               </div>
 
-              <div className="bg-card rounded-xl border border-border/60 p-4">
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <input type="checkbox" checked={isListed} onChange={(e) => setIsListed(e.target.checked)} className="mt-1 h-5 w-5 rounded border-input" />
-                  <span>
-                    <span className="block text-sm font-semibold text-foreground">List this ad publicly</span>
-                    <span className="block text-xs text-muted-foreground">Turn off to hide it from browse grids while keeping the direct SEO page available.</span>
-                  </span>
-                </label>
-              </div>
+              <label className="flex cursor-pointer items-start gap-3 border-t border-border pt-6">
+                <input type="checkbox" checked={isListed} onChange={(e) => setIsListed(e.target.checked)} className="mt-0.5 h-5 w-5" />
+                <span className="text-base leading-snug text-foreground">Show this ad in search and categories
+                  <span className="block text-sm text-muted-foreground">Turn off to share it only by its link.</span>
+                </span>
+              </label>
 
-              <div className="flex gap-3 mt-2">
-                <Button variant="outline" onClick={() => setStep(1)} className="h-12 flex-1">
-                  <ArrowLeft className="w-4 h-4 mr-2" /> Back
-                </Button>
-                <Button onClick={() => setStep(3)} disabled={!title || !county || !phone} className="h-12 flex-1">
-                  Next <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
+              <div className="flex gap-3">
+                {back(1)}
+                <Button onClick={() => setStep(3)} disabled={!title.trim() || !county || phone.replace(/\D/g, "").length < 9} className="h-12 flex-1 text-base font-bold sm:flex-none sm:px-10">Next</Button>
               </div>
             </div>
           )}
 
           {step === 3 && (
-            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-              <h2 className="font-heading font-bold text-lg text-foreground mb-2">Boost Your Ad</h2>
-
-              {creditsBalance !== null && (
-                <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 mb-5 flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Your Credits: <span className="text-primary font-bold">{creditsBalance}</span></p>
-                    <p className="text-xs text-muted-foreground">Use credits to reduce Silver/Gold package price</p>
-                  </div>
-                  {creditsBalance > 0 && (selectedPackage === "silver" || selectedPackage === "gold") && (
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={useCredits} onChange={(e) => setUseCredits(e.target.checked)} className="w-5 h-5 rounded border-input" />
-                      <span className="text-xs font-medium text-foreground">
-                        Use {Math.min(creditsBalance, selectedPackage === "silver" ? 5 : 10)} credits
+            <section className="grid gap-8 md:grid-cols-[1fr_240px] md:gap-10">
+              <div>
+                <h2 className="font-heading text-xl font-bold text-foreground">Choose how it shows</h2>
+                <div className="mt-4 space-y-3" role="radiogroup" aria-label="Kind of ad">
+                  {packages.map((pkg) => (
+                    <button key={pkg.id} type="button" role="radio" aria-checked={selectedPackage === pkg.id} onClick={() => setSelectedPackage(pkg.id)} className={`flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-colors ${selectedPackage === pkg.id ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/50"}`}>
+                      <span className={`mt-1 h-5 w-5 shrink-0 rounded-full border-2 ${selectedPackage === pkg.id ? "border-[6px] border-primary" : "border-muted-foreground/50"}`} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-3 font-heading text-lg font-bold text-foreground">{pkg.name} <span className="shrink-0 text-base">{getPackageDisplayPrice(pkg.id, pkg.price)}</span></span>
+                        <span className="mt-0.5 block text-[15px] leading-relaxed text-muted-foreground">{pkg.text}</span>
                       </span>
-                    </label>
-                  )}
+                    </button>
+                  ))}
                 </div>
-              )}
 
-              <div className="space-y-3 mb-6">
-                {packages.map((pkg) => (
-                  <button
-                    key={pkg.id}
-                    onClick={() => setSelectedPackage(pkg.id)}
-                    className={`w-full text-left p-4 rounded-xl border-2 transition-all ${
-                      selectedPackage === pkg.id
-                        ? pkg.id === "gold"
-                          ? "border-gold bg-gold/5"
-                          : pkg.id === "silver"
-                            ? "border-silver bg-silver/5"
-                            : "border-primary bg-primary/5"
-                        : "border-border/60 bg-card active:border-border"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <pkg.icon className={`w-5 h-5 ${pkg.color}`} />
-                        <span className="font-heading font-bold text-sm text-foreground">{pkg.name}</span>
-                      </div>
-                      <span className={`font-bold text-sm ${pkg.color}`}>{getPackageDisplayPrice(pkg.id, pkg.price)}</span>
-                    </div>
-                    <ul className="space-y-1">
-                      {pkg.features.map((f) => (
-                        <li key={f} className="text-xs text-muted-foreground flex items-center gap-1.5">
-                          <Check className={`w-3 h-3 flex-shrink-0 ${pkg.color}`} /> {f}
-                        </li>
-                      ))}
-                    </ul>
-                  </button>
-                ))}
-              </div>
+                {selectedPackage !== "standard" && (
+                  <div className="mt-6">
+                    {Boolean(creditsBalance) && (
+                      <label className="mb-3 flex min-h-11 cursor-pointer items-center gap-2.5 text-base text-foreground">
+                        <input type="checkbox" checked={useCredits} onChange={(e) => setUseCredits(e.target.checked)} className="h-5 w-5" />
+                        Use {Math.min(creditsBalance!, selectedPackage === "silver" ? silverPrice : goldPrice)} of your {creditsBalance} credits
+                      </label>
+                    )}
+                    <Label htmlFor="ad-mpesa" className="text-sm font-medium">M-Pesa number</Label>
+                    <Input id="ad-mpesa" type="tel" placeholder="0712 345 678" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} className="mt-1.5 h-12 text-base" />
+                    <p className="mt-1.5 text-sm text-muted-foreground">Your ad goes live first. If the payment fails it stays up as a free ad.</p>
+                  </div>
+                )}
 
-              {selectedPackage !== "standard" && (
-                <div className="bg-card rounded-xl border border-border/60 p-4 mb-6">
-                  <Label className="text-sm font-medium">M-Pesa Phone Number</Label>
-                  <Input placeholder="0712345678" value={mpesaPhone} onChange={(e) => setMpesaPhone(e.target.value)} className="mt-1.5 h-12 text-base" />
-                  {paymentStatus === "pending" && (
-                    <div className="flex items-center gap-2 mt-3 text-sm text-primary">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Check your phone for M-Pesa prompt...
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {selectedPackage === "standard" && creditsBalance !== null && creditsBalance <= 0 && !useCredits && (
-                <div className="bg-muted/60 rounded-xl p-4 mb-4 text-center">
-                  <p className="text-xs text-muted-foreground mb-2">You have no credits. Buy credits to post for free next time.</p>
-                  <Button variant="outline" size="sm" onClick={() => navigate("/credits")} className="h-8 text-xs">
-                    Buy Credits
+                <div className="mt-8 flex gap-3">
+                  {back(2)}
+                  <Button onClick={handleSubmit} disabled={paymentLoading || publishing || (selectedPackage !== "standard" && !mpesaPhone)} className="h-12 flex-1 text-base font-bold sm:flex-none sm:px-10">
+                    {publishing ? "Publishing" : selectedPackage === "standard" ? "Post ad" : "Pay and post"}
                   </Button>
                 </div>
-              )}
-
-              <div className="flex gap-3">
-                <Button variant="outline" onClick={() => setStep(2)} className="h-12 flex-1" disabled={publishing}>
-                  <ArrowLeft className="w-4 h-4 mr-2" /> Back
-                </Button>
-                <Button onClick={handleSubmit} disabled={paymentLoading || publishing || (selectedPackage !== "standard" && !mpesaPhone)} className="h-12 flex-1">
-                  {paymentLoading || publishing ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Publishing...</>
-                  ) : selectedPackage === "standard" ? (
-                    "Post Ad"
-                  ) : (
-                    "Pay & Post"
-                  )}
-                </Button>
               </div>
-            </div>
+
+              <aside className="order-first md:order-none" aria-label="Your ad">
+                {photoPreviews[mainPhotoIndex] && <img src={photoPreviews[mainPhotoIndex]} alt="" className="aspect-[4/3] w-full max-w-60 rounded-xl bg-muted object-cover" />}
+                <p className="mt-3 font-heading text-lg font-bold text-foreground">{Number(price) > 0 ? `KSh ${Number(price).toLocaleString()}` : "Contact for price"}</p>
+                <p className="mt-0.5 text-base leading-snug text-foreground">{title}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{[town, county].filter(Boolean).join(", ")}</p>
+              </aside>
+            </section>
           )}
         </div>
-      </div>
+      </main>
       <Footer />
     </div>
   );

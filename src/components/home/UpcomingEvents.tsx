@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { promotedFirst } from "@/lib/promotion";
 import { Calendar, Clock, MapPin, Globe, Ticket, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { timeUntil } from "@/lib/eventTypes";
@@ -33,7 +34,7 @@ const UpcomingEvents = () => {
     (async () => {
       const { data } = await supabase
         .from("events" as any)
-        .select("id,slug,title,cover_image,start_at,end_at,location,is_virtual,is_paid,ticket_price")
+        .select("id,slug,title,cover_image,start_at,end_at,location,is_virtual,is_paid,ticket_price,promoted_until,promotion_amount")
         .eq("is_published", true)
         .eq("is_listed", true)
         .gte("start_at", new Date().toISOString())
@@ -41,7 +42,7 @@ const UpcomingEvents = () => {
         .order("start_at", { ascending: true })
         .limit(12);
       if (mounted) {
-        setEvents(((data as any) || []) as UpcomingEvent[]);
+        setEvents(promotedFirst(((data as any) || []) as (UpcomingEvent & { promoted_until: string | null; promotion_amount: number | null })[], (a, b) => a.start_at.localeCompare(b.start_at)));
         setLoading(false);
       }
     })();

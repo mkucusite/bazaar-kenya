@@ -5,12 +5,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SEOHead from "@/components/SEOHead";
-import OptimizedImage from "@/components/OptimizedImage";
+import PayDialog from "@/components/PayDialog";
+import ShareButtons from "@/components/ShareButtons";
 import { Button } from "@/components/ui/button";
-import { Loader2, Download, ExternalLink, Lock, ShieldCheck, ChevronLeft, Mail, Phone, MessageCircle, Instagram, Globe } from "lucide-react";
-import BuyProductDialog from "@/components/digital/BuyProductDialog";
+import { BadgeCheck, CheckCircle2, ChevronRight, Loader2 } from "lucide-react";
 import FormattedDescription from "@/components/FormattedDescription";
 import { toast } from "@/hooks/use-toast";
+import { optimizeImageUrl } from "@/lib/image-utils";
 
 type DP = {
   id: string;
@@ -22,15 +23,14 @@ type DP = {
   category: string | null;
   images: string[] | null;
   delivery_type: "link" | "file" | "email";
-  delivery_content: string | null;
   access_mode: "public" | "restricted";
-  allowed_emails: string[] | null;
   seo_title: string | null;
   seo_description: string | null;
   is_published: boolean;
   is_verified_seller: boolean;
   seller_name: string | null;
   seller_contact: string | null;
+  created_by: string | null;
 };
 
 const baseUrl = "https://www.kenyaadverts.com";
@@ -50,6 +50,9 @@ const DigitalProductPage = () => {
   const [activeImg, setActiveImg] = useState(0);
   const [buyOpen, setBuyOpen] = useState(false);
   const [paid, setPaid] = useState(false);
+  /** Only sent by the database to people who may have it. */
+  const [delivery, setDelivery] = useState<string | null>(null);
+  const [showText, setShowText] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -57,7 +60,7 @@ const DigitalProductPage = () => {
       setLoading(true);
       const { data } = await (supabase as any)
         .from("digital_products")
-        .select("*")
+        .select("id,slug,title,short_description,description,price,category,images,delivery_type,access_mode,seo_title,seo_description,is_published,is_verified_seller,seller_name,seller_contact,created_by")
         .eq("slug", slug)
         .eq("is_published", true)
         .eq("approval_status", "approved")
@@ -67,20 +70,15 @@ const DigitalProductPage = () => {
     })();
   }, [slug]);
 
-  // Already paid? unlock straight away.
+  // Free, or already paid: the link is here straight away.
   useEffect(() => {
-    if (!product?.id || !user?.id || !(Number(product.price) > 0)) return;
-    (async () => {
-      const { data } = await supabase
-        .from("payments")
-        .select("id")
-        .eq("product_id", product.id)
-        .eq("user_id", user.id)
-        .in("payment_status", ["completed", "success"])
-        .limit(1);
-      if (data && data.length > 0) setPaid(true);
-    })();
-  }, [product?.id, product?.price, user?.id]);
+    if (!product?.id) return;
+    supabase.rpc("product_delivery" as any, { p_product: product.id } as any).then(({ data }) => {
+      const link = data as unknown as string | null;
+      setDelivery(link);
+      if (link && Number(product.price) > 0) setPaid(true);
+    });
+  }, [product?.id, product?.price, user?.id, paid]);
 
   if (loading) {
     return (
@@ -107,15 +105,14 @@ const DigitalProductPage = () => {
     );
   }
 
-  const allowedList = (product.allowed_emails || []).map((e) => e.toLowerCase().trim());
-  const userEmail = user?.email?.toLowerCase() || "";
-  const hasAccess = product.access_mode === "public" || (!!userEmail && allowedList.includes(userEmail));
+  const hasAccess = product.access_mode === "public" || Boolean(delivery);
 
-  const images = product.images && product.images.length > 0 ? product.images : ["/placeholder.svg"];
+  const images = product.images || [];
   const canonical = `${baseUrl}/digital-store/${product.slug}`;
 
   const isPaidProduct = Number(product.price) > 0;
-  const link = product.delivery_content || "";
+  const link = delivery || "";
+  const isSeller = !!user && user.id === product.created_by;
   const linkKind = /wa\.me|whatsapp/i.test(link)
     ? "whatsapp"
     : /instagram\.com/i.test(link)
@@ -125,10 +122,8 @@ const DigitalProductPage = () => {
     : product.delivery_type === "email"
     ? "email"
     : "website";
-  const CtaIcon =
-    linkKind === "whatsapp" ? MessageCircle : linkKind === "instagram" ? Instagram : linkKind === "file" ? Download : linkKind === "email" ? Mail : Globe;
   const ctaLabel = isPaidProduct && !paid
-    ? `Pay KSh ${Number(product.price).toLocaleString()} to unlock`
+    ? `Buy for KSh ${Number(product.price).toLocaleString()}`
     : linkKind === "whatsapp"
     ? "Chat on WhatsApp"
     : linkKind === "instagram"
@@ -136,7 +131,7 @@ const DigitalProductPage = () => {
     : linkKind === "file"
     ? "Download now"
     : linkKind === "email"
-    ? "Request by email"
+    ? "See how to get it"
     : "Open link";
 
   const handleGet = () => {
@@ -156,19 +151,19 @@ const DigitalProductPage = () => {
     if (isPaidProduct && !paid) {
       if (!user) {
         toast({ title: "Sign in to buy", description: "Create a free account so we can keep your purchase." });
-        navigate("/login", { state: { from: `/digital-store/${product.slug}` } });
+        navigate(`/login?redirect=${encodeURIComponent(`/digital-store/${product.slug}`)}`);
         return;
       }
       setBuyOpen(true);
       return;
     }
-    const target = product.delivery_content;
+    const target = delivery;
     if (!target) {
       toast({ title: "No delivery details yet — contact the seller", variant: "destructive" });
       return;
     }
-    if (product.delivery_type === "email") {
-      toast({ title: "Order placed", description: "The seller will email you the product shortly." });
+    if (!/^https?:\/\//i.test(target)) {
+      setShowText(true);
       return;
     }
     window.open(target, "_blank", "noopener,noreferrer");
@@ -184,18 +179,18 @@ const DigitalProductPage = () => {
           (product.description ? product.description.slice(0, 155) : `Buy ${product.title} on KenyaAdvert Digital Store.`)
         }
         canonical={canonical}
-        ogImage={images[0]}
+        ogImage={images[0] || undefined}
         structuredData={{
           "@context": "https://schema.org",
           "@type": "Product",
           name: product.title,
           description: product.short_description || product.description?.slice(0, 200) || "",
-          image: images,
+          image: images.length ? images : undefined,
           category: product.category || "Digital Product",
           sku: product.id,
           brand: {
             "@type": "Brand",
-            name: product.seller_name || "KenyaAdvert Store",
+            name: product.seller_name || "KenyaAdvert",
           },
           offers: {
             "@type": "Offer",
@@ -223,128 +218,67 @@ const DigitalProductPage = () => {
       />
       <Navbar />
       <main className="container-app py-5 md:py-8">
-        <Link to="/digital-store" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary mb-3">
-          <ChevronLeft className="w-3.5 h-3.5" /> Digital Store
-        </Link>
+        <nav aria-label="Breadcrumb">
+          <ol className="flex items-center gap-1 text-sm text-muted-foreground">
+            {[["/", "Home"], ["/digital-store", "Digital store"]].map(([to, label]) => (
+              <li key={to} className="flex shrink-0 items-center gap-1"><Link to={to} className="inline-flex min-h-9 items-center hover:text-primary hover:underline">{label}</Link><ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" /></li>
+            ))}
+            <li aria-current="page" className="truncate text-foreground">{product.title}</li>
+          </ol>
+        </nav>
 
-        <div className="grid md:grid-cols-2 gap-6">
-          <div>
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-muted border border-border/60">
-              <OptimizedImage
-                src={images[activeImg]}
-                alt={product.title}
-                width={800}
-                height={600}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            {images.length > 1 && (
-              <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
-                {images.map((img, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setActiveImg(i)}
-                    className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition ${
-                      activeImg === i ? "border-primary" : "border-border/40"
-                    }`}
-                  >
-                  <img src={img} alt={`${product.title} thumbnail`} className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              {product.category && (
-                <span className="text-xs  px-2 py-1 rounded-full bg-primary/10 text-primary">
-                  {product.category}
-                </span>
-              )}
-              {product.is_verified_seller && (
-                <span className="inline-flex items-center gap-1 text-xs  px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-600">
-                  <ShieldCheck className="w-3 h-3" /> Verified Seller
-                </span>
+        <div className="mt-3 grid gap-7 lg:grid-cols-2 lg:gap-14">
+          {images.length > 0 && (
+            <div className="min-w-0">
+              <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-secondary"><img src={optimizeImageUrl(images[activeImg] || images[0], 1200)} alt={product.title} className="h-full w-full object-contain" /></div>
+              {images.length > 1 && (
+                <div className="mt-3 flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
+                  {images.map((img, i) => (
+                    <button key={img} type="button" onClick={() => setActiveImg(i)} aria-label={`Picture ${i + 1}`} aria-pressed={activeImg === i} className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 ${activeImg === i ? "border-primary" : "border-transparent"}`}><img src={optimizeImageUrl(img, 200)} alt="" loading="lazy" className="h-full w-full object-cover" /></button>
+                  ))}
+                </div>
               )}
             </div>
-            <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">{product.title}</h1>
+          )}
 
-            <div className="mt-3 flex items-center gap-3">
-              <span className="text-2xl font-bold text-primary">
-                {Number(product.price) > 0 ? `KSh ${Number(product.price).toLocaleString()}` : "Free"}
-              </span>
-              {product.access_mode === "restricted" ? (
-                <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
-                  <Lock className="w-3 h-3" /> Restricted access
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-primary/10 text-primary">
-                  <ShieldCheck className="w-3 h-3" /> Open to all
-                </span>
-              )}
-            </div>
-
-            {product.short_description && (
-              <p className="mt-3 text-sm text-muted-foreground">{product.short_description}</p>
-            )}
+          <div className="min-w-0">
+            {product.category && <p className="text-[15px] font-semibold text-primary">{product.category}</p>}
+            <h1 className="mt-1.5 text-balance break-words font-heading text-[30px] font-bold leading-[1.1] tracking-tight text-foreground md:text-[44px]">{product.title}</h1>
+            {product.short_description && <p className="mt-3 text-pretty text-lg leading-snug text-foreground/85">{product.short_description}</p>}
+            <p className="mt-6 font-heading text-[28px] font-bold leading-tight text-foreground">{isPaidProduct ? `KSh ${Number(product.price).toLocaleString()}` : "Free"}</p>
+            <Button onClick={handleGet} className="mt-4 h-14 w-full text-base font-bold">{hasAccess ? ctaLabel : "Get access"}</Button>
+            {showText && delivery && <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-secondary p-4 text-base text-foreground">{delivery}</p>}
+            <p className="mt-3 flex items-center gap-2 text-[15px] text-muted-foreground">
+              {isSeller ? "This is your product. Buyers see a Buy button here."
+                : !hasAccess ? "Only for emails the seller has approved. Sign in with that email."
+                  : paid ? <><CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> You have this. Open it here any time.</>
+                    : isPaidProduct ? "Pay once by M-Pesa, then open it from this account any time." : "No payment needed."}
+            </p>
 
             {(product.seller_name || product.seller_contact) && (
-              <div className="mt-4 p-3 border border-border/60 rounded-xl bg-card/50">
-                <p className="text-xs  text-muted-foreground mb-1">Sold by</p>
-                <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                  {product.seller_name || "KenyaAdvert Store"}
-                  {product.is_verified_seller && <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />}
-                </p>
-                {product.seller_contact && (
-                  <p className="mt-1 text-xs text-muted-foreground flex items-center gap-1">
-                    {product.seller_contact.includes("@") ? <Mail className="w-3 h-3" /> : <Phone className="w-3 h-3" />}
-                    {product.seller_contact}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="mt-5">
-              <Button onClick={handleGet} className="h-11 px-6 text-sm">
-                <CtaIcon className="w-4 h-4 mr-2" />
-                {hasAccess ? ctaLabel : "Request access"}
-              </Button>
-              {isPaidProduct && (
-                <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1.5">
-                  {paid ? (
-                    <><ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Paid — your download is unlocked on this account.</>
-                  ) : (
-                    <><Lock className="w-3.5 h-3.5" /> Pay once with M-Pesa, then download any time from this account.</>
-                  )}
-                </p>
-              )}
-              {!hasAccess && product.access_mode === "restricted" && (
-                <p className="text-xs text-muted-foreground mt-2">
-                  Only approved emails can download. Sign in with your registered email.
-                </p>
-              )}
-            </div>
-
-            {product.description && (
-              <div className="mt-6 pt-5 border-t border-border/60">
-                <h2 className="font-heading text-base text-foreground mb-2">Description</h2>
-                <FormattedDescription text={product.description} />
+              <div className="mt-7 border-y border-border py-4">
+                <p className="text-sm text-muted-foreground">Sold by</p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-base font-semibold text-foreground">{product.seller_name || "KenyaAdvert"}{product.is_verified_seller && <BadgeCheck className="h-5 w-5 text-primary" aria-label="Checked by KenyaAdvert" />}</p>
+                {product.seller_contact && <a href={product.seller_contact.includes("@") ? `mailto:${product.seller_contact}` : `tel:${product.seller_contact.replace(/[^+\d]/g, "")}`} className="inline-flex min-h-9 items-center break-all text-[15px] font-semibold text-primary hover:underline">{product.seller_contact}</a>}
               </div>
             )}
           </div>
         </div>
+
+        <div className="mt-12 grid gap-12 md:mt-16 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16">
+          {product.description && (
+            <section className="min-w-0">
+              <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground md:text-[28px]">What you get</h2>
+              <FormattedDescription text={product.description} className="mt-4 text-base leading-relaxed text-foreground/85" />
+            </section>
+          )}
+          <section><h2 className="mb-4 font-heading text-2xl font-bold tracking-tight text-foreground md:text-[28px]">Share</h2><ShareButtons url={canonical} title={product.title} /></section>
+        </div>
       </main>
       {isPaidProduct && (
-        <BuyProductDialog
-          open={buyOpen}
-          onOpenChange={setBuyOpen}
-          productId={product.id}
-          productTitle={product.title}
-          price={Number(product.price)}
-          userId={user?.id}
-          onPaid={() => setPaid(true)}
-        />
+        <PayDialog open={buyOpen} onOpenChange={setBuyOpen} title="Buy this" item={product.title}
+          options={[{ amount: Number(product.price), text: "Yours to open from this account any time." }]}
+          purchase={{ package_type: "digital_product", product_id: product.id }} done="Paid. You can open it now." onPaid={() => setPaid(true)} />
       )}
       <Footer />
     </div>

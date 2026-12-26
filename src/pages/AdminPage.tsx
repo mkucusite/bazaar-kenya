@@ -140,7 +140,7 @@ const AdminPage = () => {
       supabase.from("ad_reports").select("id,ad_id,reason,status,ai_label,ai_summary,ai_confidence,created_at,ads(id,title,status)").order("created_at", { ascending: false }).limit(100),
       supabase.from("alert_requests").select("id,user_id,keyword,category,county,note,status,created_at").order("created_at", { ascending: false }).limit(100),
       supabase.from("ads").select("id,status"),
-      supabase.from("profiles").select("id,full_name,phone,created_at,is_verified").order("created_at", { ascending: false }).limit(200),
+      supabase.rpc("admin_profiles" as any),
       supabase.from("category_suggestions" as any).select("*").order("created_at", { ascending: false }).limit(100),
       supabase.from("login_logs" as any).select("*").order("created_at", { ascending: false }).limit(200),
       supabase.from("ip_blocks" as any).select("*").order("created_at", { ascending: false }),
@@ -150,7 +150,7 @@ const AdminPage = () => {
     ]);
 
     const ads = adsRes.data || [];
-    const profileData = (usersRes.data || []) as UserRow[];
+    const profileData = ((usersRes.data || []) as any) as UserRow[];
     const logs = ((logsRes.data || []) as any) as LoginLog[];
     const blocks = ((blocksRes.data || []) as any) as IpBlock[];
     const failedLogins24h = logs.filter(l => l.event_type === "login_failed" && l.created_at > now24h).length;

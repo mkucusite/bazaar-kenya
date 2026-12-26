@@ -1,99 +1,73 @@
-import { Eye, Pencil, Trash2, ExternalLink, Crown, Share2 } from "lucide-react";
+import { Eye, EyeOff, MoreHorizontal, Pencil, Rocket, Share2, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { badgeStyles, formatAdDate, formatAdPrice, getPrimaryImage, statusStyles, type ManagedAd } from "./types";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import OptimizedImage from "@/components/OptimizedImage";
+import { getAdPath } from "@/lib/ad-links";
+import { formatAdDate, formatAdPrice, type ManagedAd } from "./types";
 
 interface MyAdCardProps {
   ad: ManagedAd;
-  selected: boolean;
-  onSelect: (ad: ManagedAd) => void;
-  onViewLive: (ad: ManagedAd) => void;
+  /** Just posted or just changed. */
+  highlight: boolean;
   onShare: (ad: ManagedAd) => void;
   onEdit: (ad: ManagedAd) => void;
   onDelete: (ad: ManagedAd) => void;
-  onBoost: (ad: ManagedAd, tier: "silver" | "gold") => void;
+  onHide: (ad: ManagedAd, hide: boolean) => void;
+  onBoost: (ad: ManagedAd, tier: "bump" | "silver" | "gold") => void;
 }
 
-const MyAdCard = ({ ad, selected, onSelect, onViewLive, onShare, onEdit, onDelete, onBoost }: MyAdCardProps) => {
-  const images = ad.images || [];
+const MyAdCard = ({ ad, highlight, onShare, onEdit, onDelete, onHide, onBoost }: MyAdCardProps) => {
+  const live = ad.status === "active";
+  const promoted = ad.badge === "gold" ? "Gold" : ad.badge === "silver" ? "Silver" : null;
+  const views = ad.views_count || 0;
 
   return (
-    <article
-      className={`rounded-2xl border bg-card p-3 transition-all ${
-        selected ? "border-primary shadow-md" : "border-border/60 hover:border-border"
-      }`}
-    >
-      <button onClick={() => onSelect(ad)} className="w-full text-left">
-        <div className="aspect-[16/10] rounded-xl overflow-hidden bg-muted mb-3">
-          <img src={getPrimaryImage(ad)} alt={ad.title} className="w-full h-full object-cover" loading="lazy" />
+    <li className={`flex gap-4 py-5 sm:gap-5 ${highlight ? "-mx-3 rounded-xl bg-primary/5 px-3" : ""}`}>
+      <Link to={getAdPath({ id: ad.id, title: ad.title, slug: ad.slug })} state={{ fromMyAds: true }} className="w-[104px] shrink-0 sm:w-44">
+        <OptimizedImage src={ad.images?.[0]} alt="" width={352} height={264} className={`aspect-square w-full rounded-xl bg-muted object-cover sm:aspect-[4/3] ${live ? "" : "opacity-50 grayscale"}`} />
+      </Link>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h2 className="line-clamp-2 text-base font-semibold leading-snug text-foreground sm:text-lg">
+          <Link to={getAdPath({ id: ad.id, title: ad.title, slug: ad.slug })} state={{ fromMyAds: true }} className="hover:text-primary">{ad.title}</Link>
+        </h2>
+        <p className="mt-1 font-heading text-lg font-bold text-foreground">{formatAdPrice(ad.price)}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          <span className={live ? "font-semibold text-primary" : "font-semibold text-foreground"}>{live ? "Live" : ad.status === "pending" ? "Under review" : "Hidden"}</span>
+          {`, posted ${formatAdDate(ad.created_at)}`}
+          <span className="hidden sm:inline">, {views.toLocaleString()} {views === 1 ? "view" : "views"}</span>
+        </p>
+        {promoted && <p className="text-sm font-semibold text-amber-800 dark:text-gold">{promoted} until {formatAdDate(ad.expires_at)}</p>}
+
+        <div className="mt-3 flex items-center gap-2">
+          {live && ad.badge !== "gold" && (
+            <Button className="h-11 gap-2 px-4 font-bold" onClick={() => onBoost(ad, ad.badge === "silver" ? "gold" : "bump")}>
+              <Rocket className="hidden h-4 w-4 sm:block" aria-hidden="true" /> Promote
+            </Button>
+          )}
+          {!live && ad.status !== "pending" && <Button className="h-11 px-4 font-bold" onClick={() => onHide(ad, false)}>Show again</Button>}
+          <Button variant="outline" className="h-11 gap-2 px-4" onClick={() => onEdit(ad)}>
+            <Pencil className="hidden h-4 w-4 sm:block" aria-hidden="true" /> Edit
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`More for ${ad.title}`}><MoreHorizontal className="h-5 w-5" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem className="min-h-11 gap-3" onClick={() => onShare(ad)}><Share2 className="h-4 w-4" /> Share</DropdownMenuItem>
+              {ad.status !== "pending" && (
+                <DropdownMenuItem className="min-h-11 gap-3" onClick={() => onHide(ad, live)}>
+                  {live ? <><EyeOff className="h-4 w-4" /> Hide, sold or paused</> : <><Eye className="h-4 w-4" /> Show again</>}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="min-h-11 gap-3 text-destructive focus:text-destructive" onClick={() => onDelete(ad)}><Trash2 className="h-4 w-4" /> Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-
-        {images.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1 mb-3">
-            {images.slice(0, 8).map((image, idx) => (
-              <img
-                key={`${ad.id}-${idx}`}
-                src={image}
-                alt=""
-                className="w-14 h-11 rounded-lg object-cover border border-border/60 flex-shrink-0"
-                loading="lazy"
-              />
-            ))}
-          </div>
-        )}
-
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <h3 className="font-semibold text-sm text-foreground line-clamp-2">{ad.title}</h3>
-          <span className={badgeStyles[ad.badge || "standard"] || badgeStyles.standard}>{ad.badge || "standard"}</span>
-        </div>
-
-        <p className="text-primary font-bold text-base">{formatAdPrice(ad.price)}</p>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>{formatAdDate(ad.created_at)}</span>
-          <span className={`px-2 py-0.5 rounded font-medium ${statusStyles[ad.status || "active"] || statusStyles.active}`}>
-            {ad.status || "active"}
-          </span>
-          <span className="font-mono px-2 py-0.5 rounded bg-muted text-foreground/70">
-            ID: {(ad as any).ad_code || ad.id.slice(0, 8).toUpperCase()}
-          </span>
-        </div>
-      </button>
-
-      <div className="grid grid-cols-2 gap-2 mt-3">
-        <Button variant="outline" size="sm" className="h-9" onClick={() => onSelect(ad)}>
-          <Eye className="w-4 h-4 mr-1" /> Preview
-        </Button>
-        <Button variant="outline" size="sm" className="h-9" onClick={() => onViewLive(ad)}>
-          <ExternalLink className="w-4 h-4 mr-1" /> Live
-        </Button>
-        <Button variant="outline" size="sm" className="h-9" onClick={() => onShare(ad)}>
-          <Share2 className="w-4 h-4 mr-1" /> Share
-        </Button>
-        <Button variant="outline" size="sm" className="h-9" onClick={() => onEdit(ad)}>
-          <Pencil className="w-4 h-4 mr-1" /> Edit
-        </Button>
-        <Button variant="outline" size="sm" className="h-9 text-destructive col-span-2" onClick={() => onDelete(ad)}>
-          <Trash2 className="w-4 h-4 mr-1" /> Delete
-        </Button>
       </div>
-
-      {ad.badge === "standard" && (
-        <div className="grid grid-cols-2 gap-2 mt-2">
-          <Button variant="secondary" size="sm" className="h-9" onClick={() => onBoost(ad, "silver")}>
-            <Crown className="w-4 h-4 mr-1" /> Silver
-          </Button>
-          <Button size="sm" className="h-9" onClick={() => onBoost(ad, "gold")}>
-            <Crown className="w-4 h-4 mr-1" /> Gold
-          </Button>
-        </div>
-      )}
-
-      {ad.badge === "silver" && (
-        <Button size="sm" className="h-9 w-full mt-2" onClick={() => onBoost(ad, "gold")}>
-          <Crown className="w-4 h-4 mr-1" /> Upgrade to Gold
-        </Button>
-      )}
-    </article>
+    </li>
   );
 };
 

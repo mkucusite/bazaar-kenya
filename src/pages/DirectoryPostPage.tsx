@@ -1,18 +1,17 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Plus, Upload, X } from "lucide-react";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import SEOHead from "@/components/SEOHead";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { uploadFile } from "@/services/uploadService";
+import FormPage from "@/components/FormPage";
 import AuthGate from "@/components/AuthGate";
 import { EXTRA_FIELDS, intentFor } from "@/lib/intent";
 import {
   DIRECTORY_KINDS, EDUCATION_LEVELS, EXPERIENCE_LEVELS, JOB_TYPES, KENYA_COUNTIES,
-  autoMetaDescription, normaliseUrl, slugifyDirectory, stripHtml, type DirectoryKind,
+  autoMetaDescription, descriptionToText, normaliseUrl, slugifyDirectory, stripHtml, type DirectoryKind,
 } from "@/lib/directory";
 
 const inputClass =
@@ -28,7 +27,11 @@ interface PortfolioDraft {
 const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
   const config = DIRECTORY_KINDS[kind];
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
+  const editId = useSearchParams()[0].get("edit");
+  const [editSlug, setEditSlug] = useState<string | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(!!editId);
 
   const [name, setName] = useState("");
   const [headline, setHeadline] = useState("");
@@ -57,6 +60,29 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
   const intent = intentFor(kind);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const setExtra = (key: string, value: string) => setExtras((prev) => ({ ...prev, [key]: value }));
+
+  useEffect(() => {
+    if (!editId || !user) return;
+    let on = true;
+    (supabase.from("directory_profiles" as any) as any).select("*").eq("id", editId).eq("user_id", user.id).eq("kind", kind).maybeSingle().then(({ data: p }: any) => {
+      if (!on) return;
+      if (!p) { toast.error("That listing is not yours or was removed"); navigate("/my-listings", { replace: true }); return; }
+      const d = p.details || {};
+      setName(p.name || ""); setHeadline(p.headline || ""); setOrganisation(p.organisation || "");
+      setCounty(p.county || ""); setTown(p.town || ""); setLocationName(p.location_name || ""); setMapUrl(p.map_url || "");
+      setDescription(descriptionToText(p.description)); setPhone(p.phone || ""); setWhatsapp(p.whatsapp || ""); setEmail(p.email || "");
+      setWebsite(p.website || ""); setPrice(p.price ? String(p.price) : ""); setTags(p.tags || []); setImages(p.images || []);
+      if (Array.isArray(d.portfolio) && d.portfolio.length) setPortfolio(d.portfolio.map((x: any) => ({ url: x.url || "", title: x.title || "", description: x.description || "" })));
+      if (d.job_type) setJobType(d.job_type);
+      if (d.education) setEducation(d.education);
+      if (d.experience) setExperience(d.experience);
+      setDeadline(d.deadline || ""); setApplyLink(d.apply_link || "");
+      setExtras(Object.fromEntries((EXTRA_FIELDS[kind] || []).filter((f) => d[f.key] != null).map((f) => [f.key, String(d[f.key])])));
+      setEditSlug(p.slug);
+      setLoadingEdit(false);
+    });
+    return () => { on = false; };
+  }, [editId, user, kind, navigate]);
 
   const toggleTag = (tag: string) =>
     setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
@@ -90,11 +116,7 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
     if (missing) return toast.error(`${missing.label} is required`);
     setSaving(true);
     try {
-      const html = description
-        .split(/\n{2,}/)
-        .map((block) => `<p>${block.replace(/\n/g, "<br />").trim()}</p>`)
-        .filter((b) => b !== "<p></p>")
-        .join("");
+      const about = description.trim();
 
       const cleanPortfolio = portfolio
         .filter((p) => p.url.trim())
@@ -120,8 +142,8 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
         town: town.trim() || null,
         location_name: locationName.trim() || null,
         map_url: mapUrl.trim() || null,
-        description: html || null,
-        meta_description: autoMetaDescription(html, `${name} — ${headline || config.label} in ${county || "Kenya"}.`),
+        description: about || null,
+        meta_description: autoMetaDescription(about, `${name} — ${headline || config.label} in ${county || "Kenya"}.`),
         seo_title: kind === "job" ? `${name}${organisation ? ` at ${organisation}` : ""}` : `${name}${headline ? ` — ${headline}` : ""}`,
         phone: phone.trim() || null,
         whatsapp: whatsapp.trim() || null,
@@ -141,11 +163,18 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
         is_manual: true,
       };
 
-      const { error } = await (supabase.from("directory_profiles" as any) as any).insert(payload);
-      if (error) throw error;
-
-      toast.success("Published! Google will pick it up shortly.");
-      navigate(`${config.path}/${slug}`);
+      if (editSlug) {
+        const { kind: _kind, slug: _slug, user_id: _owner, is_published: _shown, is_manual: _manual, ...changes } = payload;
+        const { data, error } = await (supabase.from("directory_profiles" as any) as any).update(changes).eq("id", editId).select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("Could not save this listing");
+      } else {
+        const { error } = await (supabase.from("directory_profiles" as any) as any).insert(payload);
+        if (error) throw error;
+      }
+      queryClient.removeQueries({ queryKey: ["directory-profile"] });
+      toast.success(editSlug ? "Changes saved" : "Your listing is live");
+      navigate(`${config.path}/${editSlug || slug}`);
     } catch (err: any) {
       toast.error(err?.message || "Could not publish, please try again");
     } finally {
@@ -156,21 +185,13 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
   const wordCount = stripHtml(description) ? stripHtml(description).split(/\s+/).length : 0;
 
   return (
-    <div className="min-h-screen bg-background">
-      <SEOHead
-        title={`${config.ctaPost} — free on KenyaAdvert`}
-        description={`${config.ctaPost} on KenyaAdvert for free. ${config.seoDescription}`}
-        keywords={config.keywords}
-        robots="noindex, follow"
-      />
-      <Navbar />
-      <main className="container-app max-w-3xl py-8 pb-24">
-        <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-foreground md:text-[38px]">{config.ctaPost}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Free and live instantly. It is saved to your account so you can edit, add photos and get enquiries later.
-        </p>
-
-        <form onSubmit={submit} className="mt-6 space-y-5">
+    <FormPage
+      title={editId ? "Edit your listing" : config.ctaPost}
+      line={editId ? undefined : "Free, and live as soon as you publish. Change it any time from My listings."}
+      seoTitle={`${config.ctaPost} on KenyaAdvert`}
+      seoLine={config.seoDescription}
+    >
+        <form onSubmit={submit} className="mt-8 space-y-6">
           <div>
             <label className={labelClass}>{config.nameLabel} *</label>
             <input className={`${inputClass} mt-1.5`} value={name} onChange={(e) => setName(e.target.value)} placeholder={config.namePlaceholder} />
@@ -208,7 +229,7 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
             <div className="sm:col-span-2">
               <label className={labelClass}>Map link (optional)</label>
               <input className={`${inputClass} mt-1.5`} value={mapUrl} onChange={(e) => setMapUrl(e.target.value)} placeholder="Paste a Google Maps or OpenStreetMap location link" />
-              <p className="mt-1 text-xs text-muted-foreground">Open your location in your maps app, tap Share, then paste the link here.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Open your location in your maps app, tap Share, then paste the link here.</p>
             </div>
           </div>
 
@@ -251,15 +272,15 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
 
           <div>
             <label className={labelClass}>{config.tagsLabel}</label>
-            <p className="mt-0.5 text-xs text-muted-foreground">{config.tagsHint}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{config.tagsHint}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {config.tagOptions.map((t) => (
                 <button
                   type="button"
                   key={t}
                   onClick={() => toggleTag(t)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                    tags.includes(t) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"
+                  className={`rounded-full min-h-10 px-4 text-sm font-medium transition ${
+                    tags.includes(t) ? "border border-primary bg-primary text-primary-foreground" : "border border-border bg-card text-foreground hover:border-primary/50"
                   }`}
                 >
                   {t}
@@ -274,19 +295,19 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
               className="mt-1.5 min-h-[220px] w-full rounded-xl border border-border bg-background p-3 text-sm text-foreground outline-none focus:border-primary"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Write as much detail as you like — there is no limit."
+              placeholder="What you do, what it costs, your hours and what makes people come back"
             />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-               {wordCount} words · minimum 30 · no maximum. We generate the Google meta description automatically.
+            <p className="mt-1.5 text-sm text-muted-foreground">
+               {wordCount < 30 ? `At least 30 words. ${30 - wordCount} more to go.` : `${wordCount} words.`}
             </p>
           </div>
 
           {kind === "developer" && (
-            <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div className="space-y-4 border-t border-border pt-7">
               <div>
-                <p className="font-heading text-sm font-semibold text-foreground">Your portfolio links</p>
-                <p className="text-xs text-muted-foreground">
-                  Paste the website URLs you built. We pull a live preview image automatically — exactly like the card you see when sharing a link on WhatsApp.
+                <p className="font-heading text-xl font-bold text-foreground">Your portfolio links</p>
+                <p className="text-sm text-muted-foreground">
+                  Paste links to sites you built. Each shows with its own picture.
                 </p>
               </div>
               {portfolio.map((item, i) => (
@@ -335,10 +356,10 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
           )}
 
           {extraFields.length > 0 && (
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
+            <div className="space-y-5 border-t border-border pt-7">
               <div>
-                <p className="font-heading text-sm font-semibold text-foreground">Details customers ask for</p>
-                <p className="text-xs text-muted-foreground">These appear on your public page and help you rank on Google.</p>
+                <p className="font-heading text-xl font-bold text-foreground">Details customers ask for</p>
+                <p className="text-sm text-muted-foreground">They show on your public page.</p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {extraFields.map((f) => (
@@ -409,7 +430,7 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
             <label className={labelClass}>Photos {kind === "job" ? "/ company logo" : ""}</label>
             <label className="mt-1.5 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card py-6 text-sm text-muted-foreground hover:border-primary hover:text-primary">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {uploading ? "Uploading…" : "Tap to add photos (up to 8)"}
+              {uploading ? "Uploading" : "Tap to add photos (up to 8)"}
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleFiles(e.target.files)} />
             </label>
             {images.length > 0 && (
@@ -432,16 +453,14 @@ const DirectoryPostPage = ({ kind }: { kind: DirectoryKind }) => {
 
           <button
             type="submit"
-            disabled={saving}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground disabled:opacity-60"
+            disabled={saving || uploading || loadingEdit}
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-10 text-base font-bold sm:w-auto text-primary-foreground disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Publish now — free
+            {editId ? "Save changes" : "Publish"}
           </button>
         </form>
-      </main>
-      <Footer />
-    </div>
+    </FormPage>
   );
 };
 

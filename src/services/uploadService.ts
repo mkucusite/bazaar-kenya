@@ -51,17 +51,15 @@ function normalizePublicUrl(url: string) {
 }
 
 async function uploadToSupabase(file: File, bucket: string = 'ad-images'): Promise<string> {
-  // Watermark first so stored originals carry the brand mark.
-  const prepared = await applyWatermark(file);
-  const ext = prepared.name.split('.').pop() || 'webp';
+  const ext = file.name.split('.').pop() || 'webp';
   const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
   const { data, error } = await supabase.storage
     .from(bucket)
-    .upload(filename, prepared, {
+    .upload(filename, file, {
       cacheControl: '31536000',
       upsert: false,
-      contentType: prepared.type || 'image/webp',
+      contentType: file.type || 'image/webp',
     });
 
   if (error) throw new Error(`Upload failed: ${error.message}`);
@@ -87,65 +85,31 @@ async function uploadToCloudinary(file: File, cloudName: string, uploadPreset: s
   return json.secure_url;
 }
 
+/** Writes the site address small in a corner of an ad photo. */
 async function applyWatermark(file: File): Promise<File> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const logo = new Image();
-    const objectUrl = URL.createObjectURL(file);
-
-    img.onload = () => {
-      logo.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d')!;
-
-        // Draw original image
-        ctx.drawImage(img, 0, 0);
-
-        // Logo size: 20% of image width, max 200px
-        const logoWidth = Math.min(img.width * 0.2, 200);
-        const logoHeight = (logo.height / logo.width) * logoWidth;
-
-        // Position: bottom right with 10px padding
-        const padding = 10;
-        const x = img.width - logoWidth - padding;
-        const y = img.height - logoHeight - padding;
-
-        // Draw with 70% opacity
-        ctx.globalAlpha = 0.7;
-        ctx.drawImage(logo, x, y, logoWidth, logoHeight);
-        ctx.globalAlpha = 1.0;
-
-        URL.revokeObjectURL(objectUrl);
-
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return resolve(file);
-            const watermarked = new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), {
-              type: 'image/webp',
-            });
-            resolve(watermarked);
-          },
-          'image/webp',
-          0.85,
-        );
-      };
-
-      logo.onerror = () => resolve(file); // fallback: upload without watermark
-      logo.src = '/watermark-logo.png';
-    };
-
-    img.onerror = () => resolve(file);
-    img.src = objectUrl;
-  });
+  try {
+    const image = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const size = Math.max(12, Math.round(image.width * 0.026));
+    ctx.font = `600 ${size}px Inter, system-ui, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = size * 0.35;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText('kenyaadverts.com', image.width - size, image.height - size * 0.8);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.85));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, '.webp'), { type: 'image/webp' }) : file;
+  } catch {
+    return file; // The photo matters more than the mark.
+  }
 }
 
 async function uploadToR2(file: File, publicUrl: string): Promise<string> {
-  // Apply watermark before uploading
-  const watermarkedFile = await applyWatermark(file);
-  file = watermarkedFile;
-
   const ext = file.name.split('.').pop() || 'webp';
   const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
@@ -171,7 +135,7 @@ async function uploadToR2(file: File, publicUrl: string): Promise<string> {
   return `${normalizePublicUrl(publicUrl)}/${filename}`;
 }
 
-async function uploadWithProvider(file: File, bucket: string): Promise<string> {
+async function uploadWithProvider(file: File, bucket: string, mark = false): Promise<string> {
   // Compress image to WebP (max 1280px, 0.72 quality) before uploading
   let preparedFile = file;
   try {
@@ -179,6 +143,8 @@ async function uploadWithProvider(file: File, bucket: string): Promise<string> {
   } catch (compressErr) {
     console.warn("Client image compression fallback:", compressErr);
   }
+
+  if (mark) preparedFile = await applyWatermark(preparedFile);
 
   const settings = await getSettings();
   const provider = settings.storage_provider || 'supabase';
@@ -201,6 +167,11 @@ async function uploadWithProvider(file: File, bucket: string): Promise<string> {
 
 export async function uploadFile(file: File, bucket: string = 'ad-images'): Promise<string> {
   return uploadWithProvider(file, bucket);
+}
+
+/** Photos of things for sale carry the site address, so copies lead back here. */
+export async function uploadAdPhoto(file: File): Promise<string> {
+  return uploadWithProvider(file, 'ad-images', true);
 }
 
 export async function uploadBanner(file: File): Promise<string> {

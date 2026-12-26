@@ -6,7 +6,7 @@ const tabs = [
   { to: "/search", label: "Search", icon: Search },
   { to: "/post", label: "Publish", icon: PlusSquare, primary: true },
   { to: "/chats", label: "Chats", icon: MessageCircle },
-  { to: "/settings", label: "Account", icon: User },
+  { to: "/my-ads", label: "Account", icon: User },
 ];
 
 const HIDDEN_PREFIXES = [

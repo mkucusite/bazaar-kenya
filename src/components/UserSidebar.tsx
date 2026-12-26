@@ -3,7 +3,6 @@ import {
   Home,
   FileText,
   PlusCircle,
-  History,
   Building2,
   Coins,
   Heart,
@@ -23,7 +22,7 @@ import {
   Image as ImageIcon,
   Vote,
   Users,
-  BarChart3,
+  BarChart3, Briefcase,
   Store } from
 
 "lucide-react";
@@ -62,15 +61,15 @@ const menuSections: MenuSection[] = [
     items: [
       { icon: PlusCircle, label: "Publish something", to: "/post" },
       { icon: FileText, label: "My ads", to: "/my-ads", auth: true },
+      { icon: Briefcase, label: "My listings", to: "/my-listings", auth: true },
       { icon: BarChart3, label: "My campaigns", to: "/my-campaigns", auth: true },
       { icon: Calendar, label: "My events", to: "/my-events", auth: true },
       { icon: Building2, label: "Business page", to: "/business-profile", auth: true },
-      { icon: Heart, label: "Favourites", to: "/favourites", auth: true },
+      { icon: Heart, label: "Saved ads", to: "/favourites", auth: true },
       { icon: MessagesSquare, label: "Chats", to: "/chats", auth: true },
       { icon: BellIcon, label: "Notifications", to: "/notifications", auth: true },
       { icon: BellIcon, label: "Search alerts", to: "/alerts", auth: true },
-      { icon: Coins, label: "Credits", to: "/credits", auth: true },
-      { icon: History, label: "Silver and Gold ads", to: "/subscriptions", auth: true },
+      { icon: Coins, label: "Credits and payments", to: "/credits", auth: true },
       { icon: Settings, label: "Settings", to: "/settings", auth: true },
     ],
   },

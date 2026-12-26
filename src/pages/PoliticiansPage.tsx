@@ -69,11 +69,11 @@ const PoliticiansPage = () => {
         ? `${posLabel} Aspirants Kenya 2027 — All 47 Counties | KenyaAdverts`
         : "Kenya Politicians 2027 — Aspirants by County, Party & Position";
   const seoDesc = posLabel && countyLabel
-    ? `Browse ${filtered.length} ${posLabel.toLowerCase()} aspirants and campaign profiles for ${countyLabel} County in Kenya's 2027 General Election. Boost your campaign, claim your profile, and reach voters directly.`
+    ? `Browse ${filtered.length} ${posLabel.toLowerCase()} aspirants and campaign profiles for ${countyLabel} County in Kenya's 2027 General Election. See who is running and post your own campaign.`
     : countyLabel
       ? `${filtered.length}+ declared aspirants for ${countyLabel} County 2027 — governors, senators, MPs, women reps and MCAs. Compare profiles, boost campaigns, post adverts.`
       : posLabel
-        ? `${filtered.length}+ ${posLabel.toLowerCase()} aspirants across all 47 counties in Kenya for the 2027 General Election. Profiles, parties, claim & boost campaigns.`
+        ? `${filtered.length}+ ${posLabel.toLowerCase()} aspirants across all 47 counties in Kenya for the 2027 General Election. Profiles, parties and campaign pages.`
         : `${accuratePoliticians.length}+ Kenyan political profiles across 47 counties. Filter by position, party and county.`;
   const canonicalQuery = [
     countyLabel && `county=${encodeURIComponent(countyLabel)}`,

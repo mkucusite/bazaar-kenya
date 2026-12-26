@@ -40,7 +40,6 @@ const ChatsPage = lazy(() => import("./pages/ChatsPage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
 const FAQsPage = lazy(() => import("./pages/FAQsPage"));
-const SubscriptionsPage = lazy(() => import("./pages/SubscriptionsPage"));
 const BusinessProfilePage = lazy(() => import("./pages/BusinessProfilePage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 const SafetyTipsPage = lazy(() => import("./pages/SafetyTipsPage"));
@@ -65,6 +64,7 @@ const DigitalProductPage = lazy(() => import("./pages/DigitalProductPage"));
 const DigitalProductPostPage = lazy(() => import("./pages/DigitalProductPostPage"));
 const DirectoryPage = lazy(() => import("./pages/DirectoryPage"));
 const DirectoryDetailPage = lazy(() => import("./pages/DirectoryDetailPage"));
+const MyListingsPage = lazy(() => import("./pages/MyListingsPage"));
 const DirectoryPostPage = lazy(() => import("./pages/DirectoryPostPage"));
 const ServicesIndexPage = lazy(() => import("./pages/ServicesIndexPage"));
 const ServicePage = lazy(() => import("./pages/ServicePage"));
@@ -241,14 +241,14 @@ const AnimatedRoutes = () => {
           <Route path="/blog" element={<PageWrapper><BlogPage /></PageWrapper>} />
           <Route path="/blog/:slug" element={<PageWrapper><BlogPostPage /></PageWrapper>} />
           <Route path="/my-ads" element={<PageWrapper><AuthGate title="Sign in to see your ads"><MyAdsPage /></AuthGate></PageWrapper>} />
-          <Route path="/credits" element={<PageWrapper><AuthGate title="Sign in to buy credits"><CreditsPage /></AuthGate></PageWrapper>} />
+          <Route path="/credits" element={<PageWrapper><AuthGate title="Sign in to see your credits and payments"><CreditsPage /></AuthGate></PageWrapper>} />
           <Route path="/favourites" element={<PageWrapper><AuthGate title="Sign in to see your favourites"><FavouritesPage /></AuthGate></PageWrapper>} />
           <Route path="/messages" element={<Navigate to="/chats" replace />} />
           <Route path="/chats" element={<PageWrapper><AuthGate title="Sign in to read your chats"><ChatsPage /></AuthGate></PageWrapper>} />
           <Route path="/alerts" element={<PageWrapper><AuthGate title="Sign in to set search alerts"><AlertsPage /></AuthGate></PageWrapper>} />
           <Route path="/notifications" element={<PageWrapper><AuthGate title="Sign in to see notifications"><NotificationsPage /></AuthGate></PageWrapper>} />
           <Route path="/faqs" element={<PageWrapper><FAQsPage /></PageWrapper>} />
-          <Route path="/subscriptions" element={<PageWrapper><AuthGate title="Sign in to see your plan"><SubscriptionsPage /></AuthGate></PageWrapper>} />
+          <Route path="/subscriptions" element={<Navigate to="/credits" replace />} />
           <Route path="/business-profile" element={<PageWrapper><BusinessProfileRoute /></PageWrapper>} />
           <Route path="/admin" element={<PageWrapper><AuthGate title="Admin sign in" message="This area is for KenyaAdvert staff."><AdminPage /></AuthGate></PageWrapper>} />
           <Route path="/safety-tips" element={<PageWrapper><SafetyTipsPage /></PageWrapper>} />
@@ -258,6 +258,7 @@ const AnimatedRoutes = () => {
           <Route path="/settings" element={<PageWrapper><AuthGate title="Sign in to change settings"><SettingsPage /></AuthGate></PageWrapper>} />
           <Route path="/advertise" element={<PageWrapper><AdvertisePage /></PageWrapper>} />
           <Route path="/my-campaigns" element={<PageWrapper><AuthGate title="Sign in to see your campaigns"><MyCampaignsPage /></AuthGate></PageWrapper>} />
+          <Route path="/my-listings" element={<PageWrapper><AuthGate title="Sign in to see your listings"><MyListingsPage /></AuthGate></PageWrapper>} />
           <Route path="/my-events" element={<PageWrapper><AuthGate title="Sign in to see your events"><MyEventsPage /></AuthGate></PageWrapper>} />
 
           {/* Events */}

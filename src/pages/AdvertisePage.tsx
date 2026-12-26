@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -208,6 +208,7 @@ const AdvertisePage = () => {
     setStep("payment");
   };
 
+  const saved = useRef<{ pkg: string; id: string } | null>(null);
   const handlePay = async () => {
     if (!phone.trim() || phone.replace(/\D/g, "").length < 9) {
       toast({ title: "Enter a valid M-Pesa phone number", variant: "destructive" });
@@ -220,22 +221,22 @@ const AdvertisePage = () => {
       const finalTargetUrl = getTargetUrl();
 
       // 1. Create campaign record (banner already uploaded in details step)
-      const { data: campaign, error: campErr } = await supabase
-        .from("banner_campaigns" as any)
-        .insert({
-          user_id: user.id,
-          package_type: pkg.id,
-          banner_image: bannerUrl,
-          target_url: finalTargetUrl,
-          business_name: businessName.trim(),
-          position: pkg.position,
-          amount_paid: pkg.price,
-          status: "pending_payment",
-        } as any)
-        .select("id")
-        .single();
-      if (campErr) throw campErr;
-      const campId = (campaign as any).id;
+      // A second try after a failed payment uses the same record.
+      const details = { banner_image: bannerUrl, target_url: finalTargetUrl, business_name: businessName.trim() };
+      let campId = saved.current?.pkg === pkg.id ? saved.current.id : null;
+      if (campId) {
+        const { error: updateErr } = await supabase.from("banner_campaigns" as any).update(details as any).eq("id", campId);
+        if (updateErr) throw updateErr;
+      } else {
+        const { data: campaign, error: campErr } = await supabase
+          .from("banner_campaigns" as any)
+          .insert({ ...details, user_id: user.id, package_type: pkg.id, position: pkg.position, amount_paid: pkg.price, status: "pending_payment" } as any)
+          .select("id")
+          .single();
+        if (campErr) throw campErr;
+        campId = (campaign as any).id as string;
+        saved.current = { pkg: pkg.id, id: campId };
+      }
       setCampaignId(campId);
 
       // 3. Initiate M-Pesa payment
