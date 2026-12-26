@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import LogoImage from "@/components/LogoImage";
+import emblem from "@/assets/kenyaadvert-emblem.png";
 import { toast } from "@/hooks/use-toast";
 
 const DISMISS_KEY = "ka_signin_prompt_dismissed_until";
@@ -33,8 +33,13 @@ const SignInPrompt = () => {
       if (until && Date.now() < until) return;
     } catch {}
 
-    const t = window.setTimeout(() => setVisible(true), 2500);
-    return () => window.clearTimeout(t);
+    // Let people look around first, and never stack on top of the cookie notice.
+    const t = window.setInterval(() => {
+      if (!localStorage.getItem("cookie-consent")) return;
+      window.clearInterval(t);
+      setVisible(true);
+    }, 30000);
+    return () => window.clearInterval(t);
   }, [user, loading, location.pathname]);
 
   const dismiss = () => {
@@ -95,7 +100,7 @@ const SignInPrompt = () => {
         </button>
 
         <div className="mb-4 flex items-center gap-3">
-          <LogoImage alt="KenyaAdvert Logo" className="w-11 h-11 rounded-lg flex-shrink-0" width={44} height={44} />
+          <img src={emblem} alt="" className="h-11 w-11 flex-shrink-0" width={44} height={44} />
           <div className="min-w-0">
             <p className="text-base font-semibold text-foreground leading-tight md:text-lg">
               Sign in to KenyaAdvert

@@ -1,69 +1,37 @@
-import { TrendingUp, Star, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 
+const STEPS = [
+  { title: "Post your ad", text: "Add photos and describe what you offer. It's free." },
+  { title: "Choose a package", text: "Gold and Silver put your ad in front of more people. Optional." },
+  { title: "Start selling", text: "Buyers reach you by call, WhatsApp or chat." },
+];
+
+/** How it works, packages and the app, in one closing panel. */
 const GrowBanner = () => {
+  const { ready, install } = usePwaInstall();
   return (
-    <section className="section-padding">
-      <div className="container-app">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-primary via-emerald-600 to-teal-600 p-6 md:p-10">
-          {/* Background pattern */}
-          <div className="absolute inset-0 opacity-10">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-1/2 translate-x-1/2" />
-            <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full translate-y-1/2 -translate-x-1/2" />
-          </div>
-          
-          <div className="relative flex flex-col md:flex-row items-center gap-6">
-            <div className="flex-1 text-center md:text-left">
-              <h2 className="font-heading text-xl md:text-2xl lg:text-3xl text-white mb-2">
-                Grow Your Business Today!
-              </h2>
-              <p className="text-white/80 text-sm md:text-base mb-4 max-w-md">
-                We've created tailored ad packages to boost, promote, and highlight your business.
-              </p>
-              
-              <div className="flex flex-wrap justify-center md:justify-start gap-4 mb-6">
-                <div className="flex items-center gap-2 text-white/90 text-sm">
-                  <Zap className="w-4 h-4 text-amber-400" />
-                  <span>6x More Views</span>
-                </div>
-                <div className="flex items-center gap-2 text-white/90 text-sm">
-                  <Star className="w-4 h-4 text-amber-400" />
-                  <span>Homepage Featured</span>
-                </div>
-                <div className="flex items-center gap-2 text-white/90 text-sm">
-                  <TrendingUp className="w-4 h-4 text-amber-400" />
-                  <span>Priority Listing</span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-center md:justify-start gap-3">
-                <Link 
-                  to="/post-ad" 
-                  className="px-6 py-2.5 bg-white text-primary font-semibold text-sm rounded-lg hover:bg-white/90 transition-colors"
-                >
-                  Post an Ad
-                </Link>
-                <Link 
-                  to="/subscriptions" 
-                  className="px-6 py-2.5 bg-white/10 text-white font-semibold text-sm rounded-lg hover:bg-white/20 transition-colors border border-white/20"
-                >
-                  View Packages
-                </Link>
-              </div>
-            </div>
-            
-            <div className="hidden md:flex items-center justify-center">
-              <div className="relative">
-                <div className="w-32 h-32 rounded-full bg-white/10 flex items-center justify-center">
-                  <TrendingUp className="w-16 h-16 text-white" />
-                </div>
-                <div className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-amber-400 flex items-center justify-center">
-                  <Star className="w-4 h-4 text-amber-900" />
-                </div>
-              </div>
-            </div>
+    <section className="container-app py-9 md:py-14">
+      <div className="grid gap-9 rounded-3xl bg-brand-deep p-6 text-white sm:p-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-14">
+        <div>
+          <h2 className="text-balance font-heading text-3xl font-extrabold leading-[1.1] tracking-tight [word-spacing:0.06em] md:text-4xl">Grow your business on KenyaAdvert</h2>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link to="/post-ad" className="inline-flex h-12 items-center rounded-full bg-white px-6 font-bold text-brand-deep transition-opacity hover:opacity-90">Post an ad</Link>
+            <Link to="/subscriptions" className="inline-flex h-12 items-center rounded-full border border-white/40 px-6 font-bold transition-colors hover:bg-white/10">View packages</Link>
+            {ready && <button type="button" onClick={install} className="h-12 px-2 font-bold underline underline-offset-4">Install the app</button>}
           </div>
         </div>
+        <ol className="grid gap-5 sm:grid-cols-3 sm:gap-6">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="flex gap-4 border-white/20 sm:block sm:border-l sm:pl-5">
+              <span className="font-heading text-xl font-extrabold text-gold">{i + 1}</span>
+              <span className="block sm:mt-2">
+                <span className="block font-heading text-lg font-bold leading-snug">{step.title}</span>
+                <span className="mt-1 block text-[15px] leading-relaxed text-white/80">{step.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

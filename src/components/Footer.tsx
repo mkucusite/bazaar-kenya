@@ -2,7 +2,7 @@ import { Facebook, Twitter, Instagram, Youtube, Mail, Shield, FileText, Lock } f
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import LogoImage from "@/components/LogoImage";
+import BrandLogo from "@/components/BrandLogo";
 const Footer = () => {
   const [spotlights, setSpotlights] = useState<Array<{ id: string; business_name: string }>>([]);
 
@@ -46,11 +46,7 @@ const Footer = () => {
         <div className="mb-12 grid grid-cols-1 gap-10 md:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1.1fr_1fr] xl:gap-12">
           <div>
             <div className="flex items-center gap-2 mb-4">
-            <Link to="/" aria-label="KenyaAdvert homepage">
-                <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-background p-1.5 ring-1 ring-border/60 md:h-16 md:w-16">
-                  <LogoImage alt="KenyaAdvert" className="max-h-full max-w-full object-contain" loading="lazy" width={56} height={56} />
-                </span>
-            </Link>
+            <BrandLogo />
             </div>
             <p className="mb-5 max-w-sm text-base text-muted-foreground">Buy. Sell. Advertise. Kenya's trusted classifieds platform.</p>
             <div className="flex gap-2.5">

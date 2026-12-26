@@ -1,117 +1,72 @@
+import { BadgeCheck } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMemo } from "react";
+import SectionHeading from "@/components/home/SectionHeading";
 import politicians from "@/data/politicians.json";
-import { ChevronRight, BadgeCheck, MapPin } from "lucide-react";
 import { getAccuratePoliticianProfile } from "@/lib/politician-profile";
 
 type Politician = {
-  slug: string;
-  name: string;
-  photo?: string;
-  county?: string;
-  position?: string;
-  party_abbr?: string;
-  verified?: boolean;
-  featured?: boolean;
+  slug: string; name: string; photo?: string; county?: string; position?: string;
+  party_abbr?: string; verified?: boolean; featured?: boolean;
 };
 
-const initials = (name: string) =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0])
-    .join("")
-    .toUpperCase();
+const SEATS = [
+  { label: "Governors", position: "Governor" },
+  { label: "Senators", position: "Senator" },
+  { label: "Women reps", position: "Women Representative" },
+  { label: "MPs", position: "MP" },
+  { label: "MCAs", position: "MCA" },
+];
 
 const PoliticiansSpotlight = () => {
-  const list = useMemo(() => {
-    const all = ((politicians as Politician[]) || []).map(getAccuratePoliticianProfile);
-    // Prioritize featured/verified, then shuffle for freshness
+  const [broken, setBroken] = useState<string[]>([]);
+  const people = useMemo(() => {
     const score = (p: Politician) => (p.featured ? 2 : 0) + (p.verified ? 1 : 0);
-    const sorted = [...all].sort((a, b) => score(b) - score(a) + (Math.random() - 0.5) * 0.1);
-    return sorted.slice(0, 12);
+    return (politicians as Politician[])
+      .filter((p) => p.photo && !p.photo.includes("ui-avatars.com"))
+      .map((p) => ({ p: getAccuratePoliticianProfile(p) as Politician, rank: score(p) + Math.random() * 0.1 }))
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, 30)
+      .map(({ p }) => p);
   }, []);
 
-  if (!list.length) return null;
-
   return (
-    <section className="section-padding bg-gradient-to-br from-primary/5 via-background to-amber-50/40">
-      <div className="container-app">
-        <div className="flex items-end justify-between mb-4">
-          <div>
-            <h2 className="text-xl md:text-2xl font-heading font-bold flex items-center gap-2">
-              🗳️ Politicians & Aspirants 2027
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Browse profiles, follow campaigns, vote 2027 — across all 47 counties.
-            </p>
-          </div>
-          <Link
-            to="/politicians"
-            className="hidden sm:inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-          >
-            View all <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {list.map((p) => (
-            <Link
-              key={p.slug}
-              to={`/politicians/${p.slug}`}
-              className="group bg-card rounded-xl overflow-hidden border hover:shadow-lg transition-all hover:-translate-y-0.5"
-            >
-              <div className="aspect-square bg-muted relative overflow-hidden">
-                {p.photo ? (
-                  <img
-                    src={p.photo}
-                    alt={`${p.name} - ${p.position || ""} ${p.county || ""} - Vote 2027`}
-                    loading="lazy"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-2xl font-bold text-primary/60 bg-primary/10">
-                    {initials(p.name)}
-                  </div>
-                )}
-                {p.verified && (
-                  <span className="absolute top-1.5 right-1.5 bg-primary text-primary-foreground rounded-full p-0.5">
-                    <BadgeCheck className="h-3.5 w-3.5" />
-                  </span>
-                )}
+    <section className="container-app py-9 md:py-14">
+      <SectionHeading title="Politicians and aspirants 2027" note="Browse profiles and follow campaigns across all 47 counties" to="/politicians" linkLabel="View all" />
+      <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 scrollbar-hide sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-6 lg:gap-x-5 lg:gap-y-7 lg:px-0">
+        {people.filter((p) => !broken.includes(p.slug)).slice(0, 12).map((p) => (
+          <li key={p.slug} className="w-36 shrink-0 snap-start scroll-ml-4 lg:w-auto">
+            <Link to={`/politicians/${p.slug}`} className="group block">
+              <span className="relative block aspect-square overflow-hidden rounded-2xl bg-muted">
+                <img
+                  src={p.photo}
+                  alt=""
+                  loading="lazy"
+                  onError={() => setBroken((list) => [...list, p.slug])}
+                  className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                />
                 {p.party_abbr && (
-                  <span className="absolute bottom-1.5 left-1.5 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">
-                    {p.party_abbr}
-                  </span>
+                  <span className="absolute bottom-2 left-2 rounded-md bg-card px-2 py-1 text-xs font-bold leading-none text-foreground">{p.party_abbr}</span>
                 )}
-              </div>
-              <div className="p-2">
-                <div className="font-semibold text-sm truncate group-hover:text-primary">
-                  {p.name}
-                </div>
-                <div className="text-[11px] text-muted-foreground truncate">
-                  {p.position || "Aspirant"}
-                </div>
-                {p.county && (
-                  <div className="text-[11px] text-muted-foreground flex items-center gap-0.5 truncate">
-                    <MapPin className="h-3 w-3" /> {p.county}
-                  </div>
-                )}
-              </div>
+              </span>
+              <span className="mt-2.5 flex items-start gap-1 text-[15px] font-bold leading-snug text-foreground group-hover:text-primary">
+                <span className="line-clamp-2">{p.name}</span>
+                {p.verified && <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-label="Verified" />}
+              </span>
+              {p.county && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{p.county}</span>}
             </Link>
-          ))}
-        </div>
-
-        <div className="mt-4 text-center sm:hidden">
-          <Link
-            to="/politicians"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary"
-          >
-            View all politicians <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
+      <ul className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 scrollbar-hide sm:mx-0 sm:px-0">
+        {SEATS.map((seat) => (
+          <li key={seat.position}>
+            <Link to={`/politicians?position=${encodeURIComponent(seat.position)}`} className="inline-flex h-11 items-center whitespace-nowrap rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary">
+              {seat.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 };

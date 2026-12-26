@@ -1,36 +1,38 @@
-import { Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import OptimizedImage from "@/components/OptimizedImage";
+import SectionHeading from "@/components/home/SectionHeading";
+import { supabase } from "@/integrations/supabase/client";
 
 const LatestBlogPosts = () => {
   const { data: posts = [] } = useQuery({
-    queryKey: ["latest-blog-posts"],
+    queryKey: ["home-guides"],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("blog_posts")
-        .select("slug,title,excerpt,updated_at")
+        .select("slug,title,excerpt,image")
         .eq("is_published", true)
         .order("updated_at", { ascending: false })
-        .limit(6);
+        .limit(3);
+      if (error) throw error;
       return data || [];
     },
     staleTime: 5 * 60 * 1000,
   });
-
-  if (!posts || posts.length === 0) return null;
+  if (posts.length === 0) return null;
 
   return (
-    <section className="section-padding">
-      <div className="container-app">
-        <h2 className="text-xl font-heading mb-3">Latest Blog Posts</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {posts.map((p: any) => (
-            <Link key={p.slug} to={`/blog/${p.slug}`} className="block p-3 rounded-lg hover:bg-primary/5 transition-colors">
-              <h3 className="font-semibold text-sm">{p.title}</h3>
-              <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{p.excerpt}</p>
-            </Link>
-          ))}
-        </div>
+    <section className="container-app py-9 md:py-14">
+      <SectionHeading title="Guides and tips" to="/blog" linkLabel="All guides" />
+      <div className="grid gap-5 md:grid-cols-3">
+        {posts.map((post) => (
+          <Link key={post.slug} to={`/blog/${post.slug}`} className="group flex items-center gap-4 md:block">
+            <span className="block h-24 w-32 shrink-0 overflow-hidden rounded-2xl bg-muted md:aspect-[16/9] md:h-auto md:w-full">
+              <OptimizedImage src={post.image} alt="" width={640} height={360} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            </span>
+            <span className="line-clamp-3 min-w-0 font-heading text-base font-bold leading-snug text-foreground group-hover:text-primary md:mt-3 md:text-lg">{post.title}</span>
+          </Link>
+        ))}
       </div>
     </section>
   );

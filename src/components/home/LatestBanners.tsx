@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import SectionHeading from "@/components/home/SectionHeading";
 import { useQuery } from "@tanstack/react-query";
 
 const LatestBanners = () => {
@@ -22,7 +23,7 @@ const LatestBanners = () => {
   return (
     <section className="section-padding">
       <div className="container-app">
-        <h2 className="text-xl font-heading mb-3">Featured Campaigns & Banners</h2>
+        <SectionHeading title="Featured campaigns" to="/banners" />
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {banners.map((b: any) => {
             const path = (b.category === "politician") ? `/politics/${b.slug || b.id}` : `/banners/${b.slug || b.id}`;

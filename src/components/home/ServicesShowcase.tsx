@@ -1,61 +1,39 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import OptimizedImage from "@/components/OptimizedImage";
+import SectionHeading from "@/components/home/SectionHeading";
 import { SERVICE_TOPICS } from "@/lib/services";
 
 const FEATURED = [
-  "room-massage",
-  "hotel-rooms-and-short-stay",
-  "car-hire",
-  "safari-packages",
-  "plumbers-and-electricians",
-  "salons-and-braiding",
-  "photographers-and-events",
-  "spa-day-packages",
+  { slug: "room-massage", label: "Room massage" },
+  { slug: "hotel-rooms-and-short-stay", label: "Hotel rooms and short stays" },
+  { slug: "car-hire", label: "Car hire" },
+  { slug: "safari-packages", label: "Safaris and park trips" },
+  { slug: "plumbers-and-electricians", label: "Plumbers and electricians" },
+  { slug: "salons-and-braiding", label: "Salons and braiding" },
+  { slug: "photographers-and-events", label: "Photographers and DJs" },
+  { slug: "spa-day-packages", label: "Spa days" },
 ];
 
-/** Homepage rail of the most-requested services, each with its own landing page. */
-const ServicesShowcase = () => {
-  const items = FEATURED.map((slug) => SERVICE_TOPICS.find((s) => s.slug === slug)).filter(Boolean) as typeof SERVICE_TOPICS;
-
-  return (
-    <section className="section-padding bg-secondary/30">
-      <div className="container-app">
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary">Booked every day</p>
-            <h2 className="font-heading text-2xl text-foreground md:text-3xl">Services Kenyans are looking for</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Massage and spa, stays, car hire, safaris, fundis, salons and events — with real prices.</p>
-          </div>
-          <Link to="/services" className="shrink-0 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-            All services <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {items.map((s) => (
-            <Link
-              key={s.slug}
-              to={`/services/${s.slug}`}
-              className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg"
-            >
-              <div className="aspect-[4/3] overflow-hidden bg-muted">
-                <img
-                  src={s.image}
-                  alt={s.name}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-              </div>
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3">
-                <p className="text-sm font-bold leading-tight text-white">{s.name.split("(")[0].trim()}</p>
-                <p className="mt-0.5 text-[11px] text-white/80">{s.group}</p>
-              </div>
+/** The most-requested services, each with its own landing page. */
+const ServicesShowcase = () => (
+  <section className="border-y border-border/70 bg-card">
+    <div className="container-app py-9 md:py-14">
+      <SectionHeading title="Services Kenyans are looking for" to="/services" linkLabel="All services" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        {FEATURED.map(({ slug, label }) => {
+          const topic = SERVICE_TOPICS.find((s) => s.slug === slug);
+          if (!topic) return null;
+          return (
+            <Link key={slug} to={`/services/${slug}`} className="group relative block aspect-[4/3] overflow-hidden rounded-2xl bg-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring">
+              <OptimizedImage src={topic.image} alt="" width={560} height={420} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+              <span className="absolute inset-x-0 bottom-0 p-3.5 font-heading text-[15px] font-bold leading-snug text-white md:p-5 md:text-lg">{label}</span>
             </Link>
-          ))}
-        </div>
+          );
+        })}
       </div>
-    </section>
-  );
-};
+    </div>
+  </section>
+);
 
 export default ServicesShowcase;

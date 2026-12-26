@@ -15,8 +15,8 @@ const CookieConsent = () => {
     }
   }, []);
 
-  const accept = () => {
-    localStorage.setItem("cookie-consent", "accepted");
+  const answer = (choice: "accepted" | "dismissed") => {
+    localStorage.setItem("cookie-consent", choice);
     setShow(false);
   };
 
@@ -27,20 +27,20 @@ const CookieConsent = () => {
           initial={{ y: 100, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
-          className="fixed bottom-0 left-0 right-0 z-50"
+          className="fixed inset-x-3 bottom-20 z-50 md:inset-x-0 md:bottom-3 md:mx-auto md:w-fit"
         >
-          <div className="w-full bg-card border-t border-border/60 shadow-2xl px-4 md:px-8 py-4">
-            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-xl md:py-2 md:pl-4 md:pr-2">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
+              <div className="flex items-center gap-3">
                 <Cookie className="w-6 h-6 text-primary flex-shrink-0" />
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  We use cookies to improve your experience. By continuing, you agree to our{" "}
+                  We use cookies. By continuing, you agree to our{" "}
                   <Link to="/privacy" className="text-primary underline font-medium">Privacy Policy</Link>.
                 </p>
               </div>
-              <div className="flex gap-2 shrink-0">
-                <Button size="sm" className="h-9 px-6 text-sm" onClick={accept}>Accept</Button>
-                <Button size="sm" variant="outline" className="h-9 px-6 text-sm" onClick={accept}>Dismiss</Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="sm" className="h-11 text-sm" onClick={() => answer("accepted")}>Accept</Button>
+                <Button size="sm" variant="outline" className="h-11 text-sm" onClick={() => answer("dismissed")}>Dismiss</Button>
               </div>
             </div>
           </div>

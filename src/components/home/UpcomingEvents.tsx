@@ -90,9 +90,8 @@ const UpcomingEvents = () => {
     >
       <div className="mb-8 flex items-end justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight md:text-3xl xl:text-4xl">
-            <Calendar className="h-6 w-6 text-primary" />
-            Upcoming Events Near You
+          <h2 className="flex items-center gap-3 text-[22px] font-extrabold tracking-tight md:text-[28px]">
+            Upcoming events
           </h2>
           <p className="mt-2 text-base text-muted-foreground">
             The next events happening across Kenya

@@ -28,6 +28,7 @@
     --radius: 0.5rem;
     
     /* Custom tokens */
+    --brand-deep: 160 76% 13%;
     --gold: 45 93% 47%;
     --gold-light: 45 100% 94%;
     --gold-border: 38 92% 50%;
@@ -70,6 +71,7 @@
     --input: 222 12% 22%;
     --ring: 142 60% 50%;
 
+    --brand-deep: 160 60% 11%;
     --gold: 45 90% 55%;
     --gold-light: 45 35% 18%;
     --gold-border: 38 70% 45%;
@@ -378,4 +380,9 @@
 }
 .noscript-footer {
   margin-top: 20px;
+}
+
+/* Homepage hero: white fading into the page colour */
+.hero-wash {
+  background: linear-gradient(to bottom, hsl(var(--card)), hsl(var(--background)));
 }

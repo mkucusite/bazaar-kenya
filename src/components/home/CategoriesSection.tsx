@@ -1,6 +1,7 @@
-import { ChevronRight, Monitor, Home, Car, Wrench, Building2, Briefcase, Trophy, Package, Tractor, Settings, Hammer, Shirt, Tag, Store, FileText, ArrowRight } from "lucide-react";
+import { ChevronRight, Monitor, Home, Car, Wrench, Building2, Briefcase, Trophy, Package, Tractor, Settings, Hammer, Shirt, Tag, Store, FileText } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CATEGORIES } from "@/data/mockData";
+import SectionHeading from "@/components/home/SectionHeading";
 import { useState, useRef } from "react";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -24,19 +25,11 @@ const CategoriesSection = () => {
   };
 
   return (
-    <section className="section-padding bg-secondary/30">
-      <div className="container-app">
-        <div className="mb-8 flex items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary">Explore the marketplace</p>
-            <h2 className="font-heading text-2xl md:text-3xl text-foreground">Browse Categories</h2>
-          </div>
-          <Link to="/search" className="text-base text-primary font-medium hover:underline flex items-center gap-1.5">
-            All <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
-        
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:gap-3">
+    <section className="border-y border-border/70 bg-card">
+      <div className="container-app py-9 md:py-14">
+        <SectionHeading title="Browse categories" to="/search" linkLabel="All categories" />
+
+        <div className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-5 lg:gap-y-6">
           {CATEGORIES.map((cat) => {
             const Icon = iconMap[cat.icon] || FileText;
             return (
@@ -48,19 +41,19 @@ const CategoriesSection = () => {
               >
                 <Link
                   to={`/category/${toSlug(cat.name)}`}
-                  className="group flex min-h-[96px] flex-col items-center justify-center gap-2 rounded-xl border border-border/50 bg-card p-2 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:min-h-[110px]"
+                  className="group flex h-full flex-col items-center gap-2.5 rounded-2xl p-2 text-center lg:flex-row lg:gap-3.5 lg:text-left"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground sm:h-12 sm:w-12">
-                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                    <Icon className="h-6 w-6" />
                   </div>
-                  <h3 className="w-full text-[11px] sm:text-xs font-semibold leading-tight text-foreground line-clamp-2 break-words">
+                  <h3 className="text-[13px] font-semibold leading-tight tracking-normal text-foreground group-hover:text-primary lg:text-[15px]">
                     {cat.name}
                   </h3>
                 </Link>
 
                 {hoveredCat === cat.name && cat.subcategories.length > 0 && (
                   <div
-                    className="hidden lg:block absolute left-full top-0 ml-2 z-50 w-56 bg-card border border-border/60 rounded-xl shadow-xl py-2 animate-in fade-in-0 slide-in-from-left-2 duration-150"
+                    className="hidden lg:block absolute left-0 top-full z-50 w-56 bg-card border border-border/60 rounded-xl shadow-xl py-2 animate-in fade-in-0 slide-in-from-left-2 duration-150"
                     onMouseEnter={() => handleMouseEnter(cat.name)}
                     onMouseLeave={handleMouseLeave}
                   >

@@ -10,6 +10,8 @@ interface OptimizedImageProps {
   loading?: "lazy" | "eager";
   fetchPriority?: "high" | "low" | "auto";
   sizes?: string;
+  /** Called when the photo no longer exists. */
+  onMissing?: () => void;
 }
 
 /**
@@ -28,6 +30,7 @@ const OptimizedImage = memo(({
   loading = "lazy",
   fetchPriority,
   sizes,
+  onMissing,
 }: OptimizedImageProps) => {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
@@ -54,6 +57,7 @@ const OptimizedImage = memo(({
       } catch {}
     }
     if (fallbackSrc !== "/placeholder.svg") {
+      if (fallbackSrc || !src || src === optimizedSrc) onMissing?.();
       setFallbackSrc(fallbackSrc || !src || src === optimizedSrc ? "/placeholder.svg" : src);
       return;
     }

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import UserSidebar from "./UserSidebar";
 import NotificationBell from "./NotificationBell";
 import BrandLogo from "./BrandLogo";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdPath } from "@/lib/ad-links";
 import { CATEGORIES } from "@/data/mockData";
@@ -34,7 +35,7 @@ const politicsLinks = [
   { to: "/politicians", label: "All Politicians", desc: "Browse every aspirant in one place" },
   { to: "/politicians?position=Governor", label: "Governors 2027", desc: "47 county governor races" },
   { to: "/politicians?position=Senator", label: "Senators 2027", desc: "Senate aspirants by county" },
-  { to: "/politicians?position=Women%20Rep", label: "Women Reps 2027", desc: "Women representative race" },
+  { to: "/politicians?position=Women%20Representative", label: "Women Reps 2027", desc: "Women representative race" },
   { to: "/politicians?position=MP", label: "MPs 2027", desc: "Constituency contests" },
   { to: "/politicians?position=MCA", label: "MCAs 2027", desc: "Ward-level aspirants" },
   { to: "/politics", label: "Political Parties", desc: "Party profiles and manifestos" },
@@ -66,7 +67,20 @@ const Navbar = () => {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  // The homepage has its own large search box; the header one appears once that scrolls away.
+  const isHome = location.pathname === "/";
+  const [pastHero, setPastHero] = useState(false);
+  const searchVisible = !isHome || pastHero;
   const headerAction = headerActionFor(location.pathname, location.search);
+
+  useEffect(() => {
+    if (!isHome) return;
+    const onScroll = () => setPastHero(window.scrollY > 420);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isHome]);
 
   useEffect(() => {
     try {
@@ -166,16 +180,8 @@ const Navbar = () => {
     setShowSuggestions(false);
   };
 
-  return (
-    <>
-      <nav className="sticky top-0 z-50 border-b border-border/60 bg-card/90 backdrop-blur-xl">
-        <div className="container-app hidden h-20 items-center gap-5 md:flex">
-          <div className="flex min-w-0 items-center gap-4 xl:gap-6">
-            <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2.5 hover:bg-muted transition-colors" aria-label="Open menu">
-              <Menu className="w-5 h-5 text-foreground" />
-            </button>
-            <BrandLogo className="shrink-0" />
-            <div className="hidden xl:flex items-center gap-0.5">
+  const navLinks = (
+            <div className="hidden lg:flex items-center gap-0.5">
               {desktopNavLinks.map((item) => (
                 <div key={item.to} className="group/nav relative">
                   <Link
@@ -249,9 +255,23 @@ const Navbar = () => {
                 </div>
               ))}
             </div>
+  );
+
+  return (
+    <>
+      <nav className="sticky top-0 z-50 border-b border-border bg-card">
+        <div className="container-app hidden h-[72px] items-center gap-5 md:flex">
+          <div className="flex min-w-0 items-center gap-4 xl:gap-6">
+            <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2.5 hover:bg-muted transition-colors" aria-label="Open menu">
+              <Menu className="w-5 h-5 text-foreground" />
+            </button>
+            <BrandLogo className="shrink-0" />
           </div>
 
-          <form onSubmit={handleSearch} className="relative mx-2 flex-1 max-w-2xl xl:mx-4">
+          {!searchVisible && <div className="flex flex-1 justify-center">{navLinks}</div>}
+
+          {searchVisible && (
+          <form onSubmit={handleSearch} className="relative mx-auto flex-1 max-w-3xl">
             <div className="relative flex items-center">
               <input
                 type="text"
@@ -260,7 +280,7 @@ const Navbar = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                className="h-11 w-full rounded-md border border-input bg-muted/40 pl-4 pr-24 text-sm text-foreground placeholder:text-muted-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="h-11 w-full rounded-md border border-input bg-muted/40 pl-4 pr-40 text-sm text-foreground placeholder:text-muted-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               
               <div className="absolute right-2 flex items-center gap-1">
@@ -268,6 +288,7 @@ const Navbar = () => {
                   type="button"
                   className="rounded-lg p-2 text-muted-foreground hover:bg-background hover:text-foreground transition-colors"
                   onClick={handleCameraClick}
+                  aria-label="Search by photo"
                 >
                   <Camera className="w-4 h-4" />
                 </button>
@@ -363,9 +384,16 @@ const Navbar = () => {
               </div>
             )}
           </form>
+          )}
 
           <div className="flex items-center gap-3 shrink-0">
-            <NotificationBell />
+            {user ? (
+              <NotificationBell />
+            ) : (
+              <Link to="/login" className="inline-flex h-11 items-center whitespace-nowrap rounded-lg px-3 text-[15px] font-semibold text-foreground hover:bg-muted">
+                Sign in
+              </Link>
+            )}
             <Link to={headerAction.href}>
               <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold px-5 rounded-xl shadow-sm h-11 text-base">
                 <Plus className="w-4 h-4 mr-1.5" /> {headerAction.label}
@@ -374,10 +402,16 @@ const Navbar = () => {
           </div>
         </div>
 
+        {!isHome && (
+          <div className="hidden border-t border-border/60 lg:block">
+            <div className="container-app flex h-11 items-center">{navLinks}</div>
+          </div>
+        )}
+
         <div className="md:hidden">
           <div className="flex items-center justify-between px-4 h-14">
             <div className="flex items-center gap-2">
-              <button onClick={() => setSidebarOpen(true)} className="p-1.5" aria-label="Open menu">
+              <button onClick={() => setSidebarOpen(true)} className="-ml-2 flex h-11 w-11 items-center justify-center" aria-label="Open menu">
                 <Menu className="w-5 h-5 text-foreground" />
               </button>
               <BrandLogo />
@@ -385,13 +419,14 @@ const Navbar = () => {
             <div className="flex items-center gap-2">
               <NotificationBell />
               <Link to={headerAction.href}>
-                <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold rounded-lg text-xs px-3 h-8">
+                <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold rounded-lg text-sm px-3.5 h-10">
                   <Plus className="w-3.5 h-3.5 mr-0.5" /> {headerAction.label}
                 </Button>
               </Link>
             </div>
           </div>
-          <form onSubmit={handleSearch} className="px-4 pb-3 relative">
+          {searchVisible && (
+          <form onSubmit={handleSearch} className={isHome ? "absolute inset-x-0 top-full border-b border-border bg-card px-4 pb-3" : "relative px-4 pb-3"}>
             <div className="relative flex items-center">
               <input
                 type="text"
@@ -400,7 +435,7 @@ const Navbar = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setShowSuggestions(true)}
                 onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                className="w-full h-10 pl-4 pr-16 rounded-xl border border-input bg-muted/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 text-sm"
+                className="w-full h-11 pl-4 pr-24 rounded-xl border border-input bg-muted/50 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 text-base"
               />
               
               <div className="absolute right-1.5 flex items-center gap-0.5">
@@ -494,6 +529,7 @@ const Navbar = () => {
               </div>
             )}
           </form>
+          )}
         </div>
       </nav>
 
