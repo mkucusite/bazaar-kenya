@@ -75,7 +75,7 @@ const Footer = () => (
           ))}
         </div>
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">&copy; {new Date().getFullYear()} KenyaAdvert</p>
+      <p className="mt-4 text-sm text-muted-foreground">&copy; {new Date().getFullYear()} KenyaAdvert. Website by <a href="https://www.kenyaadverts.co.ke/" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2 hover:text-primary">KenyaAdverts Web Studio</a></p>
     </div>
   </footer>
 );
