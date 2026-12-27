@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { X } from "lucide-react";
+import { useGoogleSignIn } from "@/hooks/use-google-sign-in";
 import { useAuth } from "@/contexts/AuthContext";
 import emblem from "@/assets/kenyaadvert-emblem.png";
 import { toast } from "@/hooks/use-toast";
@@ -15,6 +16,7 @@ const HIDE_ROUTES = ["/login", "/register", "/reset-password", "/admin"];
  */
 const SignInPrompt = () => {
   const { user, loading, signInWithGoogle } = useAuth();
+  const google = useGoogleSignIn();
   const location = useLocation();
   const [visible, setVisible] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -111,6 +113,7 @@ const SignInPrompt = () => {
           </div>
         </div>
 
+        {google && (
         <button
           onClick={handleGoogle}
           disabled={signing}
@@ -124,6 +127,7 @@ const SignInPrompt = () => {
           </svg>
           {signing ? "Opening Google…" : "Continue with Google"}
         </button>
+        )}
 
         <div className="mt-2.5 grid grid-cols-2 gap-2.5">
           <Link
