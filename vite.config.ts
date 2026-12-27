@@ -3,10 +3,13 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
 import { VitePWA } from "vite-plugin-pwa";
+import { pickDatabase } from "./src/lib/database-settings";
 
 // The database is chosen in one place: the VITE_SUPABASE_* settings (.env, .env.local or the host's own).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
+  const database = pickDatabase(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY);
+  process.env.VITE_SUPABASE_URL = database.url; // also fills %VITE_SUPABASE_URL% in index.html
   return {
   server: {
     host: "::",
@@ -19,9 +22,9 @@ export default defineConfig(({ mode }) => {
     sourcemap: false,
   },
   define: {
-    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(env.VITE_SUPABASE_URL),
-    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(env.VITE_SUPABASE_PUBLISHABLE_KEY),
-    "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(env.VITE_SUPABASE_PROJECT_ID),
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(database.url),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(database.key),
+    "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(database.id),
   },
   plugins: [
     react(),

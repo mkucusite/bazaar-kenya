@@ -2,16 +2,15 @@
 // pages exist, which are worth indexing, and which address is the main one.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pickDatabase } from "../src/lib/database-settings.js";
 
 export const SITE = "https://www.kenyaadverts.com";
 
-const SB_URL =
-  process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "https://nyeztcbergadtwjcldnn.supabase.co";
 // Public (anon) key only: these pages must never show anything a visitor could not see.
-const SB_KEY =
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55ZXp0Y2JlcmdhZHR3amNsZG5uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMTA5MDgsImV4cCI6MjExMzg4NjkwOH0.SAX1z0pwNHIt38TeV88rUeKtYu_2Mg6IoWisGM_Stjw";
+const { url: SB_URL, key: SB_KEY } = pickDatabase(
+  process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY,
+);
 
 /** Reads rows from the database. Throws on failure, so an outage is never mistaken for "page not found". */
 export async function rows<T = any>(path: string, from = 0, to = 999): Promise<T[]> {

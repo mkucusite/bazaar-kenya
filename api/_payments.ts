@@ -1,6 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
+import { pickDatabase } from "../src/lib/database-settings.js";
 
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "https://nyeztcbergadtwjcldnn.supabase.co";
+const { url: SUPABASE_URL } = pickDatabase(
+  process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY,
+);
 const PALPLUSS = "https://api.palpluss.com/v1";
 
 /** Payments are written by the server only, so the service key is required. */
