@@ -9,6 +9,8 @@ import {
   adCondition, adDescription, adSchema, adTitle, businessDescription, businessSchema, businessTitle, campaignDescription, campaignSchema, campaignTitle,
   digitalSchema, eventDescription, eventPrice, eventSchema, eventStale, eventTitle, fullDescription, placeOf,
 } from "../src/lib/item-seo.js";
+import { infoHtml } from "../src/lib/info-text.js";
+import { FAQS, INFO_PAGES } from "../src/data/info-pages.js";
 import { listingSchema } from "../src/lib/listing-schema.js";
 import { SERVICE_TOPICS } from "../src/lib/services.js";
 import { ASPIRANTS, POSITION_LABEL, type Position } from "../src/data/elections2027.js";
@@ -446,10 +448,8 @@ async function hubPage(slug: string): Promise<Result> {
     items = COUNTIES.map((c) => link(`/counties/${slugify(c)}`, `${c} County`));
     if (slug === "politics") extra = list("Campaigns", (await rows("banner_campaigns?status=eq.active&is_listed=eq.true&is_hidden_by_report=eq.false&category=eq.politician&select=id,slug,business_name,running_position&order=created_at.desc&limit=100")).map((b) => link(`/politics/${b.slug || b.id}`, b.business_name, b.running_position || "")));
     if (slug === "politicians") extra = list("Profiles", politicians().map((p) => link(`/politicians/${p.slug}`, p.name, p.position || "")));
-  } else {
-    const [page] = await rows(`site_pages?slug=eq.${q(slug)}&select=content&limit=1`);
-    extra = paragraphs(page?.content);
-  }
+  } else if (slug === "faqs") extra = FAQS.map((f) => `<section><h2>${esc(f.q)}</h2><p>${esc(f.a)}</p></section>`).join("\n");
+  else if (INFO_PAGES[slug]) extra = infoHtml(INFO_PAGES[slug]);
   return {
     title: hub.title, description: hub.description, canonical: `/${slug}`, index,
     schema: [crumbs([hub.h1, `/${slug}`])],
@@ -530,6 +530,11 @@ export async function resolve(path: string, query: URLSearchParams): Promise<Res
   if (n === 1 && HUBS[a]) return hubPage(a);
   if (n === 1 && PRIVATE.has(a)) return simple(path, "KenyaAdvert");
   return null;
+}
+
+/** A title or description the admin wrote for one address wins over the automatic one. */
+export function withAdminText<T extends { title: string; description: string }>(page: T, saved?: { meta_title?: string | null; meta_description?: string | null } | null): T {
+  return { ...page, title: saved?.meta_title?.trim() || page.title, description: saved?.meta_description?.trim() || page.description };
 }
 
 const simple = (path: string, title: string): Page => ({
@@ -619,5 +624,7 @@ export default async function handler(req: any, res: any) {
     };
     return res.status(404).send(fill(html, missing));
   }
-  return res.status(200).send(fill(html, page as Page));
+  // Rows without an author are old samples, not something the admin wrote. A failure here must not cost the page.
+  const saved = [...query.keys()].length ? [] : await rows(`seo_settings?page_slug=eq.${q(path)}&updated_by=not.is.null&select=meta_title,meta_description&limit=1`).catch(() => []);
+  return res.status(200).send(fill(html, withAdminText(page as Page, saved[0])));
 }

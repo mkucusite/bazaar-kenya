@@ -223,7 +223,9 @@ const SEOHead = ({
       const { data } = await supabase
         .from("seo_settings" as any)
         .select("page_slug,meta_title,meta_description,canonical_url,og_image,keywords,robots")
-        .in("page_slug", keys as any);
+        .in("page_slug", keys as any)
+        // Rows without an author are old samples, not something the admin wrote.
+        .not("updated_by", "is", null);
 
       if (!mounted) return;
 

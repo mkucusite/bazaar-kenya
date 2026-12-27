@@ -3,7 +3,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import {
   Loader2, Save, Eye, EyeOff, Image as ImageIcon,
@@ -142,7 +141,6 @@ const AdminBlogGenerator = () => {
   const [excerpt, setExcerpt] = useState("");
   const [category, setCategory] = useState("Politics");
   const [author, setAuthor] = useState("KenyaAdvert Team");
-  const [published, setPublished] = useState(false);
   const [metaTitle, setMetaTitle] = useState("");
   const [metaDescription, setMetaDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -183,7 +181,6 @@ const AdminBlogGenerator = () => {
     setExcerpt("");
     setCategory("Politics");
     setAuthor("KenyaAdvert Team");
-    setPublished(false);
     setMetaTitle("");
     setMetaDescription("");
     setImageUrl("");
@@ -200,7 +197,6 @@ const AdminBlogGenerator = () => {
     setExcerpt(post.excerpt || "");
     setCategory(post.category || "Politics");
     setAuthor(post.author || "KenyaAdvert Team");
-    setPublished(!!post.is_published);
     setMetaTitle((post.meta_title || post.title || "").slice(0, 60));
     setMetaDescription((post.meta_description || post.excerpt || "").slice(0, 155));
     setImageUrl(post.image || "");
@@ -288,7 +284,7 @@ const AdminBlogGenerator = () => {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <FileText className="w-5 h-5 text-primary" />
-          <h2 className="font-heading font-semibold text-base">Blog Editor</h2>
+          <h2 className="font-heading font-semibold text-base">Write a guide</h2>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={resetForm}>
           <PlusCircle className="w-4 h-4 mr-2" /> New Post
@@ -299,59 +295,52 @@ const AdminBlogGenerator = () => {
         <div className="space-y-4 rounded-xl border border-border/60 bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-medium text-foreground mb-1 block">Title</label>
+              <label className="text-sm font-semibold text-foreground mb-1 block">Title</label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Article title" />
             </div>
             <div>
-              <label className="text-xs font-medium text-foreground mb-1 block">Slug</label>
+              <label className="text-sm font-semibold text-foreground mb-1 block">Page address</label>
               <Input value={slug} onChange={(e) => { setDirtySlug(true); setSlug(e.target.value); }} className="font-mono text-sm" placeholder="article-slug" />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-medium text-foreground mb-1 block">Excerpt</label>
+            <label className="text-sm font-semibold text-foreground mb-1 block">Short summary</label>
             <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} rows={3} placeholder="Short public summary" />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-medium text-foreground mb-1 block">Category</label>
+              <label className="text-sm font-semibold text-foreground mb-1 block">Category</label>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
                 {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-xs font-medium text-foreground mb-1 block">Author</label>
+              <label className="text-sm font-semibold text-foreground mb-1 block">Author</label>
               <Input value={author} onChange={(e) => setAuthor(e.target.value)} />
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-border p-3">
-              <div>
-                <label className="text-xs font-medium text-foreground block">Published</label>
-                <p className="text-[11px] text-muted-foreground">Visible publicly</p>
-              </div>
-              <Switch checked={published} onCheckedChange={setPublished} />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-foreground">Meta Title</label>
-                <span className="text-[11px] text-muted-foreground">{metaTitle.length}/60</span>
+                <label className="text-sm font-semibold text-foreground">Title on Google</label>
+                <span className="text-sm text-muted-foreground">{metaTitle.length}/60</span>
               </div>
               <Input maxLength={60} value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} placeholder="Auto-fills from title" />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-foreground">Meta Description</label>
-                <span className="text-[11px] text-muted-foreground">{metaDescription.length}/155</span>
+                <label className="text-sm font-semibold text-foreground">Description on Google</label>
+                <span className="text-sm text-muted-foreground">{metaDescription.length}/155</span>
               </div>
               <Input maxLength={155} value={metaDescription} onChange={(e) => setMetaDescription(e.target.value)} placeholder="Auto-fills from excerpt" />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-medium text-foreground mb-1.5 block">
+            <label className="text-sm font-semibold text-foreground mb-1.5 block">
               <ImageIcon className="w-3.5 h-3.5 inline mr-1" /> Cover Image
             </label>
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -367,7 +356,7 @@ const AdminBlogGenerator = () => {
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <label className="text-xs font-medium text-foreground">Content</label>
+              <label className="text-sm font-semibold text-foreground">Content</label>
               <Button type="button" variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)}>
                 {showPreview ? <EyeOff className="w-4 h-4 mr-2" /> : <Eye className="w-4 h-4 mr-2" />}
                 {showPreview ? "Edit" : "Preview"}
@@ -399,7 +388,7 @@ const AdminBlogGenerator = () => {
         </div>
 
         <aside className="rounded-xl border border-border/60 bg-card p-4">
-          <h3 className="mb-3 font-heading text-sm font-semibold">Existing Posts</h3>
+          <h3 className="mb-3 font-heading text-sm font-semibold">Guides</h3>
           {loadingPosts ? (
             <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
           ) : (
@@ -412,7 +401,7 @@ const AdminBlogGenerator = () => {
                       {post.is_published ? "Live" : "Draft"}
                     </span>
                   </div>
-                  <p className="mb-3 truncate text-[11px] text-muted-foreground">/blog/{post.slug}</p>
+                  <p className="mb-3 truncate text-sm text-muted-foreground">/blog/{post.slug}</p>
                   <div className="flex gap-2">
                     <Button type="button" size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => editPost(post)}><Edit3 className="w-3.5 h-3.5 mr-1" /> Edit</Button>
                     <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => deletePost(post)}><Trash2 className="w-3.5 h-3.5" /></Button>

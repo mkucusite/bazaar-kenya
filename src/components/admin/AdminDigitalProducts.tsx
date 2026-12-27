@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, Plus, Trash2, Edit2, ExternalLink, X, Image as ImageIcon, ShieldCheck, Clock, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, Plus, X, Image as ImageIcon, ShieldCheck, Clock, CheckCircle2, XCircle } from "lucide-react";
 
 const slugify = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -170,10 +170,10 @@ const AdminDigitalProducts = () => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-heading font-semibold text-base flex items-center gap-2">
-            Digital Store Products
-            {pendingCount > 0 && <Badge variant="destructive" className="text-[10px]">{pendingCount} pending</Badge>}
+            Products
+            {pendingCount > 0 && <Badge variant="destructive" className="text-xs">{pendingCount} pending</Badge>}
           </h2>
-          <p className="text-xs text-muted-foreground">Admin uploads are auto-verified & published. User submissions require approval.</p>
+          <p className="text-xs text-muted-foreground">What you add goes live at once. What sellers add waits for your approval.</p>
         </div>
         <Button size="sm" onClick={() => setEditing({ ...empty })} className="h-8">
           <Plus className="w-3.5 h-3.5 mr-1" /> New product
@@ -199,7 +199,8 @@ const AdminDigitalProducts = () => {
             const sm = statusMeta[p.approval_status] || statusMeta.pending;
             const SIcon = sm.icon;
             return (
-              <div key={p.id} className="border border-border/60 rounded-xl p-3 flex items-center gap-3">
+              <div key={p.id} className="flex flex-col gap-3 rounded-xl border border-border/60 p-3 md:flex-row md:items-center">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0">
                   {p.images?.[0] ? <img src={p.images[0]} alt="" className="w-full h-full object-cover" /> :
                     <div className="w-full h-full flex items-center justify-center text-muted-foreground"><ImageIcon className="w-4 h-4" /></div>}
@@ -209,34 +210,26 @@ const AdminDigitalProducts = () => {
                     {p.title}
                     {p.is_verified_seller && <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate">
-                    {p.category} · {p.access_mode} · KSh {Number(p.price || 0).toLocaleString()} · /{p.slug}
+                  <p className="text-sm text-muted-foreground truncate">
+                    {p.category} · {p.access_mode} · KSh {Number(p.price || 0).toLocaleString()}
                     {!p.is_published && " · HIDDEN"}
                   </p>
-                  <span className={`mt-1 inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border ${sm.cls}`}>
+                  <span className={`mt-1 inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full border ${sm.cls}`}>
                     <SIcon className="w-2.5 h-2.5" /> {sm.label}
                   </span>
                 </div>
-                {p.approval_status === "pending" && (
-                  <>
-                    <button onClick={() => quickAction(p.id, { approval_status: "approved", is_published: true, is_verified_seller: true })}
-                            className="text-emerald-600 hover:text-emerald-700 p-1.5" title="Approve">
-                      <CheckCircle2 className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => quickAction(p.id, { approval_status: "rejected", is_published: false })}
-                            className="text-destructive hover:text-destructive/80 p-1.5" title="Reject">
-                      <XCircle className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
-                <a href={`/digital-store/${p.slug}`} target="_blank" rel="noopener noreferrer"
-                   className="text-muted-foreground hover:text-primary p-1.5"><ExternalLink className="w-4 h-4" /></a>
-                <button onClick={() => setEditing(p)} className="text-muted-foreground hover:text-primary p-1.5">
-                  <Edit2 className="w-4 h-4" />
-                </button>
-                <button onClick={() => handleDelete(p.id)} className="text-muted-foreground hover:text-destructive p-1.5">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                </div>
+                <div className="flex flex-wrap gap-2 md:shrink-0 md:justify-end">
+                  {p.approval_status === "pending" && (
+                    <>
+                      <Button size="sm" className="h-9" onClick={() => quickAction(p.id, { approval_status: "approved", is_published: true, is_verified_seller: true })}>Approve</Button>
+                      <Button size="sm" variant="outline" className="h-9" onClick={() => quickAction(p.id, { approval_status: "rejected", is_published: false })}>Reject</Button>
+                    </>
+                  )}
+                  <Button asChild size="sm" variant="outline" className="h-9"><a href={`/digital-store/${p.slug}`} target="_blank" rel="noopener noreferrer">Open</a></Button>
+                  <Button size="sm" variant="outline" className="h-9" onClick={() => setEditing(p)}>Edit</Button>
+                  <Button size="sm" variant="outline" className="h-9 text-destructive hover:text-destructive" onClick={() => handleDelete(p.id)}>Delete</Button>
+                </div>
               </div>
             );
           })}
@@ -253,17 +246,17 @@ const AdminDigitalProducts = () => {
 
             <div className="grid md:grid-cols-2 gap-3">
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Title *</label>
+                <label className="text-sm text-muted-foreground">Title *</label>
                 <Input value={editing.title || ""} onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                        placeholder="e.g. Windows 11 Pro License Key" className="h-9 text-sm" />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground">Slug (URL)</label>
+                <label className="text-sm text-muted-foreground">Slug (URL)</label>
                 <Input value={editing.slug || ""} onChange={(e) => setEditing({ ...editing, slug: slugify(e.target.value) })}
                        placeholder="auto from title" className="h-9 text-sm font-mono" />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground">Category</label>
+                <label className="text-sm text-muted-foreground">Category</label>
                 <select value={editing.category || "Software"}
                         onChange={(e) => setEditing({ ...editing, category: e.target.value })}
                         className="w-full h-9 text-sm bg-background border border-input rounded-md px-3">
@@ -271,13 +264,13 @@ const AdminDigitalProducts = () => {
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground">Price (KSh) — 0 for free</label>
+                <label className="text-sm text-muted-foreground">Price (KSh) — 0 for free</label>
                 <Input type="number" value={editing.price ?? 0}
                        onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) })}
                        className="h-9 text-sm" />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground">Visibility</label>
+                <label className="text-sm text-muted-foreground">Visibility</label>
                 <select value={editing.is_published === false ? "no" : "yes"}
                         onChange={(e) => setEditing({ ...editing, is_published: e.target.value === "yes" })}
                         className="w-full h-9 text-sm bg-background border border-input rounded-md px-3">
@@ -287,32 +280,32 @@ const AdminDigitalProducts = () => {
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Seller name (shown to buyers)</label>
+                <label className="text-sm text-muted-foreground">Seller name (shown to buyers)</label>
                 <Input value={editing.seller_name || ""} onChange={(e) => setEditing({ ...editing, seller_name: e.target.value })}
                        placeholder="KenyaAdvert Store" className="h-9 text-sm" />
               </div>
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Seller contact (WhatsApp/email — optional)</label>
+                <label className="text-sm text-muted-foreground">Seller contact (WhatsApp/email — optional)</label>
                 <Input value={editing.seller_contact || ""} onChange={(e) => setEditing({ ...editing, seller_contact: e.target.value })}
                        placeholder="0712345678 or sales@example.com" className="h-9 text-sm" />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Short description (1 line)</label>
+                <label className="text-sm text-muted-foreground">Short description (1 line)</label>
                 <Input value={editing.short_description || ""}
                        onChange={(e) => setEditing({ ...editing, short_description: e.target.value })}
                        placeholder="Genuine lifetime license, instant delivery" className="h-9 text-sm" />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Full description (Markdown allowed)</label>
+                <label className="text-sm text-muted-foreground">Full description (Markdown allowed)</label>
                 <Textarea value={editing.description || ""}
                           onChange={(e) => setEditing({ ...editing, description: e.target.value })}
                           rows={5} className="text-sm" />
               </div>
 
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Images (paste URLs — add 3 or more)</label>
+                <label className="text-sm text-muted-foreground">Images (paste URLs — add 3 or more)</label>
                 <div className="flex gap-2">
                   <Input value={imageInput} onChange={(e) => setImageInput(e.target.value)}
                          placeholder="https://..." className="h-9 text-sm" />
@@ -334,7 +327,7 @@ const AdminDigitalProducts = () => {
               </div>
 
               <div>
-                <label className="text-[11px] text-muted-foreground">Delivery type</label>
+                <label className="text-sm text-muted-foreground">Delivery type</label>
                 <select value={editing.delivery_type || "link"}
                         onChange={(e) => setEditing({ ...editing, delivery_type: e.target.value as any })}
                         className="w-full h-9 text-sm bg-background border border-input rounded-md px-3">
@@ -344,7 +337,7 @@ const AdminDigitalProducts = () => {
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground">Approval status (admin)</label>
+                <label className="text-sm text-muted-foreground">Approval status (admin)</label>
                 <select value={editing.approval_status || "approved"}
                         onChange={(e) => setEditing({ ...editing, approval_status: e.target.value as any })}
                         className="w-full h-9 text-sm bg-background border border-input rounded-md px-3">
@@ -354,14 +347,14 @@ const AdminDigitalProducts = () => {
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">Delivery content (URL or instructions)</label>
+                <label className="text-sm text-muted-foreground">Delivery content (URL or instructions)</label>
                 <Input value={editing.delivery_content || ""}
                        onChange={(e) => setEditing({ ...editing, delivery_content: e.target.value })}
                        placeholder="https://drive.google.com/... or license key text" className="h-9 text-sm font-mono" />
               </div>
 
               <div className="md:col-span-2 border-t border-border/60 pt-3">
-                <label className="text-[11px] text-muted-foreground">Access</label>
+                <label className="text-sm text-muted-foreground">Access</label>
                 <div className="flex gap-3 mt-1">
                   <label className="flex items-center gap-1.5 text-sm">
                     <input type="radio" checked={editing.access_mode !== "restricted"}
@@ -384,7 +377,7 @@ const AdminDigitalProducts = () => {
                     {(editing.allowed_emails || []).length > 0 && (
                       <div className="flex gap-1.5 flex-wrap mt-2">
                         {(editing.allowed_emails || []).map((em, i) => (
-                          <span key={i} className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-muted">
+                          <span key={i} className="inline-flex items-center gap-1 text-sm px-2 py-0.5 rounded-full bg-muted">
                             {em}
                             <button onClick={() => removeEmail(i)}><X className="w-3 h-3" /></button>
                           </span>
@@ -404,13 +397,13 @@ const AdminDigitalProducts = () => {
               </div>
 
               <div className="md:col-span-2 border-t border-border/60 pt-3">
-                <label className="text-[11px] text-muted-foreground">SEO title (≤ 60 chars) — optional</label>
+                <label className="text-sm text-muted-foreground">SEO title (≤ 60 chars) — optional</label>
                 <Input value={editing.seo_title || ""}
                        onChange={(e) => setEditing({ ...editing, seo_title: e.target.value.slice(0, 60) })}
                        className="h-9 text-sm" />
               </div>
               <div className="md:col-span-2">
-                <label className="text-[11px] text-muted-foreground">SEO description (≤ 155 chars) — optional</label>
+                <label className="text-sm text-muted-foreground">SEO description (≤ 155 chars) — optional</label>
                 <Textarea value={editing.seo_description || ""}
                           onChange={(e) => setEditing({ ...editing, seo_description: e.target.value.slice(0, 155) })}
                           rows={2} className="text-sm" />

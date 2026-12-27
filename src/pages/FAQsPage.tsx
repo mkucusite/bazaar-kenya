@@ -3,21 +3,7 @@ import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import SEOHead from "@/components/SEOHead";
-
-const faqs = [
-  { q: "How do I post an ad on KenyaAdvert?", a: "Press the green Publish button at the top of any page and pick “Post a classified ad”. Choose the most relevant category and subcategory for your item, add at least three clear photos taken in good light, write a clear description covering condition, features and what's included, set your price in Kenya shillings, add your county, town and contact phone or WhatsApp, then choose a package — Standard is completely free. Your ad goes live the moment you publish." },
-  { q: "Is it free to post ads on KenyaAdvert?", a: "Yes — Standard ads are 100% free for every user, every category, every county in Kenya. You only pay if you want extra visibility through our Silver (KSh 299) or Gold (KSh 599) packages, which place your listing higher in search results, add a coloured badge and keep your ad active for longer. Free listings still appear in search and category pages and reach the full audience." },
-  { q: "How do I pay for premium packages and credit bundles?", a: "Every paid transaction on KenyaAdvert is paid through M-Pesa. When you choose a package or a credit bundle, enter the M-Pesa phone number that should be charged and tap continue. You'll receive an STK push on your phone within seconds — just enter your M-Pesa PIN to approve. Once payment is confirmed we activate your boost or top up your credits automatically. You'll also get an M-Pesa SMS receipt for your records." },
-  { q: "What are credits and how do they work?", a: "Credits are the currency used to publish ads in some categories. Each ad you post costs one credit. You can buy bundles starting from KSh 5 for 5 credits and going up to bigger packs with discounts. Credits never expire and can be used across any category whenever you're ready to list. Your current credit balance is shown on the post-ad page and inside your dashboard at any time." },
-  { q: "How do I contact a seller after I find an ad I like?", a: "Every ad page in KenyaAdvert shows three contact options: Call, WhatsApp and in-app Chat. Use whichever the seller answers fastest — Call is best for urgent items like rentals and vehicles, WhatsApp is good for sending follow-up questions and pictures, and Chat keeps a record inside KenyaAdvert in case you need it later." },
-  { q: "How do I stay safe when buying or selling in Kenya?", a: "Always meet in a busy public place such as a shopping mall, fuel station or near a police post. Never send full payment before you have physically seen the item. Use M-Pesa rather than cash so the transaction leaves a digital trail. Be cautious of prices that look far below market — that is the classic scam signal. Read the full Safety Tips page for the complete checklist and report any suspicious ad with the Report button." },
-  { q: "Can I edit, boost or delete my ad after posting?", a: "Yes — full control. Go to your dashboard, open 'My Ads' and you'll see every listing you've ever posted. From there you can edit photos, price and description, mark items as sold, delete the ad, boost it to Silver or Gold with M-Pesa, or renew it once it expires. Edits go live immediately and changes to price or photos do not reset your ad's age in search results." },
-  { q: "How long does my ad stay active on KenyaAdvert?", a: "Standard ads stay live for 30 days, Silver ads stay live for 60 days and Gold ads stay live for 90 days. Seven days before expiry we send you an email and an in-app notification so you can renew with one tap. Renewing keeps your photos, description and contact details — only the expiry date resets — and a renewed ad is treated as freshly posted by our search ranking." },
-  { q: "How do I set up keyword alerts for ads I'm looking for?", a: "Open 'Manage Alerts' from your dashboard, type the keywords you want to track (for example 'Toyota Probox Nairobi' or 'bedsitter Kasarani'), pick the category and county you care about and save. The moment a new ad matching your keywords is posted we send you a push notification, an email and an in-app alert so you can be the first buyer to contact the seller." },
-  { q: "How do I report a suspicious ad or seller?", a: "Open the listing, scroll to the bottom and tap 'Report This Ad'. Choose a reason — scam, fake item, prohibited content, abusive seller and so on — and add any details that help. We look at every report and hide ads that break the rules. Your report is anonymous to the seller." },
-];
-
-
+import { FAQS } from "@/data/info-pages";
 
 const FAQsPage = () => {
   return (
@@ -27,7 +13,7 @@ const FAQsPage = () => {
       <PageHeader title="Common questions" here="FAQs" line="Posting, paying, contacting sellers and staying safe." />
       <main className="container-app py-6 md:py-10">
         <Accordion type="single" collapsible className="max-w-3xl">
-          {faqs.map((faq, i) => (
+          {FAQS.map((faq, i) => (
             <AccordionItem key={faq.q} value={`faq-${i}`} className="border-border/70">
               <AccordionTrigger className="py-5 text-left font-heading text-lg font-semibold leading-snug text-foreground hover:text-primary hover:no-underline">{faq.q}</AccordionTrigger>
               <AccordionContent className="pb-6 text-base leading-relaxed text-foreground/85">{faq.a}</AccordionContent>
